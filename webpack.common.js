@@ -99,7 +99,15 @@ const config = {
                         from: path.resolve(__dirname, `node_modules/${asset}`),
                         to: 'libraries'
                     };
-                })
+                }),
+                // Hybrid SyncPlay: single-thread ffmpeg.wasm core (GPL-2.0-or-later build), lazily loaded
+                // by src/plugins/syncPlay/media/ffmpeg/ffmpegCoreWorker.ts. Served by the app itself (no CDN).
+                {
+                    from: 'ffmpeg-core.{js,wasm}',
+                    context: path.resolve(__dirname, 'node_modules/@ffmpeg/core/dist/umd'),
+                    to: 'libraries/ffmpeg',
+                    info: { minimized: true }
+                }
             ]
         }),
         // The libarchive.js worker-bundle is copied manually.
