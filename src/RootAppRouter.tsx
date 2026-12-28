@@ -16,6 +16,7 @@ import Backdrop from 'components/Backdrop';
 import layoutManager from 'components/layoutManager';
 import BangRedirect from 'components/router/BangRedirect';
 import { createRouterHistory } from 'components/router/routerHistory';
+import { HYBRID_SYNCPLAY_ROUTES, isHybridSyncPlayPath } from 'plugins/syncPlay/hybrid/routes';
 import appTheme from 'themes';
 import { ThemeStorageManager } from 'themes/themeStorageManager';
 
@@ -23,6 +24,7 @@ const router = createHashRouter([
     {
         element: <RootAppLayout />,
         children: [
+            ...HYBRID_SYNCPLAY_ROUTES,
             ...(layoutManager.modern ? MODERN_APP_ROUTES : LEGACY_APP_ROUTES),
             ...DASHBOARD_APP_ROUTES,
             ...WIZARD_APP_ROUTES,
@@ -47,7 +49,8 @@ export default function RootAppRouter() {
 function RootAppLayout() {
     const location = useLocation();
     const isNewLayoutPath = Object.values(DASHBOARD_APP_PATHS)
-        .some(path => location.pathname.startsWith(`/${path}`));
+        .some(path => location.pathname.startsWith(`/${path}`))
+        || isHybridSyncPlayPath(location.pathname);
 
     return (
         <ThemeProvider
