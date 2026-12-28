@@ -61,6 +61,7 @@ New (owner of controller code: **server-guests**; logic behind `HandleRequest`: 
 | POST `SyncPlay/Hybrid/ManualOffset` | `{ "OffsetTicks": long }` → 204 | `SetManualOffsetGroupRequest` |
 | GET `SyncPlay/Hybrid/State` | → `HybridGroupState` (404 if not in group) | `ISyncPlayManager.GetHybridState` |
 | GET `SyncPlay/Hybrid/Content` | → `ContentDescriptor[]` (404 if not in group) | `ISyncPlayManager.GetContentDescriptors` |
+| POST `SyncPlay/Hybrid/DeviceToken` | → `HybridDeviceToken {AccessToken, DeviceId}` | non-guests; token bound to `<deviceId>-hybrid` (the WebSocket session follows the token's device, not the `deviceId` query parameter) |
 | POST `SyncPlay/Invites` | `InviteCreateRequest` → `InviteInfo` | caller must be a non-guest member of a **Hybrid** group |
 | GET `SyncPlay/Invites?groupId=` | → `InviteInfo[]` | members only |
 | DELETE `SyncPlay/Invites/{token}` | → 204 | creator or admin |
