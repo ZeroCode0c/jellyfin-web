@@ -157,15 +157,15 @@ export interface Logger { debug(...a: unknown[]): void; info(...a: unknown[]): v
 
 /** Tunables. Defaults match the classic web client where applicable. */
 export interface SyncSettings {
-    minDelaySpeedToSyncMs: number;   // 60
-    maxDelaySpeedToSyncMs: number;   // 3000
-    speedToSyncDurationMs: number;   // 1000
-    minDelaySkipToSyncMs: number;    // 400
-    useSpeedToSync: boolean;         // true
-    useSkipToSync: boolean;          // true
-    heartbeatIntervalMs: number;     // 1000
-    metricsIntervalMs: number;       // 5000
-    alignmentSampleSeconds: number;  // 30
+    minDelaySpeedToSyncMs: number; // 60
+    maxDelaySpeedToSyncMs: number; // 3000
+    speedToSyncDurationMs: number; // 1000
+    minDelaySkipToSyncMs: number; // 400
+    useSpeedToSync: boolean; // true
+    useSkipToSync: boolean; // true
+    heartbeatIntervalMs: number; // 1000
+    metricsIntervalMs: number; // 5000
+    alignmentSampleSeconds: number; // 30
 }
 
 // ---------- the core API (implemented in shared/HybridSyncSession.ts) ----------
