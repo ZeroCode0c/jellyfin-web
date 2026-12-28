@@ -2,7 +2,7 @@
  * Transport over global fetch + WebSocket (browsers and Node 24).
  *
  * - REST calls carry `Authorization: MediaBrowser Client=…, Device=…, DeviceId=…, Version=…, Token=…`;
- * - WebSocket `<base>/socket?api_key=<token>&deviceId=<id>` with KeepAlive handling
+ * - WebSocket `<base>/socket?ApiKey=<token>&deviceId=<id>` with KeepAlive handling
  *   (on `ForceKeepAlive` (Data = seconds) a `KeepAlive` is sent right away and every Data/2 s);
  * - automatic reconnect with exponential backoff (1 s … 30 s);
  * - own session id looked up with `GET Sessions?deviceId=` after every (re)connect.
@@ -202,7 +202,7 @@ export class FetchTransport implements Transport {
     }
 
     private socketUrl(): string {
-        return `${toWebSocketUrl(this.baseUrl)}/socket?api_key=${encodeURIComponent(this.opts.accessToken)}&deviceId=${encodeURIComponent(this.opts.deviceId)}`;
+        return `${toWebSocketUrl(this.baseUrl)}/socket?ApiKey=${encodeURIComponent(this.opts.accessToken)}&deviceId=${encodeURIComponent(this.opts.deviceId)}`;
     }
 
     private openSocket(): void {

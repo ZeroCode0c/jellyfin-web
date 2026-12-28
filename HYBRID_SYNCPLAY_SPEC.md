@@ -40,7 +40,7 @@ must bundle for Node 24 with esbuild (only relative imports, no `@/` alias, no j
 Wire conventions: JSON PascalCase, enums as strings, `DateTime` as ISO-8601 UTC, positions in ticks
 (10 000 ticks = 1 ms). Auth header for every call:
 `Authorization: MediaBrowser Client="<client>", Device="<device>", DeviceId="<id>", Version="<ver>", Token="<token>"`.
-WebSocket: `wss://<server>/socket?api_key=<token>&deviceId=<id>`; messages `{MessageType, MessageId, Data}`;
+WebSocket: `wss://<server>/socket?ApiKey=<token>&deviceId=<id>`; messages `{MessageType, MessageId, Data}`;
 SyncPlay uses `SyncPlayCommand` (Data = SendCommand) and `SyncPlayGroupUpdate` (Data = GroupUpdate). Clients must
 answer `KeepAlive`/`ForceKeepAlive` like the web client (send `{MessageType:"KeepAlive"}` every ForceKeepAlive/2 s).
 
@@ -225,7 +225,7 @@ wait timeout is 8 s instead of 30 s.
 
 **web-ui** (everything else under `src/plugins/syncPlay/hybrid/**`, routing, menus, strings):
 - `hybrid/HtmlVideoSyncPlayer.ts` (`SyncPlayer` over `HTMLVideoElement`), `hybrid/WebMediaLoader.ts`
-  (local file via web-media; Stream via `Videos/{itemId}/stream?static=true&api_key=…`).
+  (local file via web-media; Stream via `Videos/{itemId}/stream?static=true&ApiKey=…`).
 - Hybrid player page (standalone `<video>`, not jellyfin's playbackManager): overlay with leader badge, members
   (name, guest tag, source status, score, buffering), live diff, sync action, manual offset (−1 s, −100 ms, +100 ms,
   +1 s), play/pause/seek bar issuing group requests, file picker + probe report, "copy invite link".
@@ -250,7 +250,7 @@ Node 24 + TypeScript, bundled with esbuild into `dist/syncplay-mpv.mjs`; imports
   `observe_property` for `time-pos`, `pause`, `paused-for-cache`, `seeking`, `eof-reached`, `duration`.
 - `MpvSyncPlayer implements SyncPlayer` (`speed` with `--af=scaletempo2`), distinguishes user-initiated pause/seek
   (forwarded as group requests) from programmatic ones.
-- `MediaLoader`: local file via `loadfile`; Stream via `<server>/Videos/<id>/stream?static=true&api_key=…`.
+- `MediaLoader`: local file via `loadfile`; Stream via `<server>/Videos/<id>/stream?static=true&ApiKey=…`.
 - SPQH1 over `fs` reads; SPFP1 by decoding the window with `ffmpeg -ss S -t T -i FILE -ac 1 -ar 8000 -f f32le pipe:1`.
 - On-screen messages via `show-text` (leader, sync actions). Tests with `node:test` (fake IPC) and an optional
   integration test with real `mpv --vo=null --ao=null` on an ffmpeg-generated clip.

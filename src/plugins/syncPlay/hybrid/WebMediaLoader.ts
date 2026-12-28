@@ -16,7 +16,7 @@ export interface WebMediaLoaderOptions {
 
 /** Direct-play URL of a library item (spec §8). */
 export function buildStreamUrl(baseUrl: string, itemId: string, accessToken: string): string {
-    return joinUrl(baseUrl, `Videos/${encodeURIComponent(itemId)}/stream?static=true&api_key=${encodeURIComponent(accessToken)}`);
+    return joinUrl(baseUrl, `Videos/${encodeURIComponent(itemId)}/stream?static=true&ApiKey=${encodeURIComponent(accessToken)}`);
 }
 
 function waitForMetadata(video: HTMLVideoElement): Promise<void> {

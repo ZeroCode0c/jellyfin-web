@@ -81,7 +81,7 @@ describe('FetchTransport', () => {
         transport.onMessage(m => msgs.push(m));
         const connected = transport.connect();
         const socket = FakeSocket.instances[0];
-        expect(socket.url).toBe('wss://host/jf/socket?api_key=tok&deviceId=dev%201');
+        expect(socket.url).toBe('wss://host/jf/socket?ApiKey=tok&deviceId=dev%201');
         socket.open();
         await connected;
         expect(transport.getSessionId()).toBe('sess-1');

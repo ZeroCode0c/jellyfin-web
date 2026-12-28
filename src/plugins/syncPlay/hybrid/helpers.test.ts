@@ -93,6 +93,6 @@ describe('misc', () => {
 
     it('builds the static stream URL', () => {
         expect(buildStreamUrl('https://h/base/', 'abc', 't k'))
-            .toBe('https://h/base/Videos/abc/stream?static=true&api_key=t%20k');
+            .toBe('https://h/base/Videos/abc/stream?static=true&ApiKey=t%20k');
     });
 });
