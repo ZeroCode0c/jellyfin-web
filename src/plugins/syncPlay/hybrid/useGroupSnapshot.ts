@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useState } from 'react';
 
 import type { ContentDescriptor, GroupUpdateType, HybridGroupState, Transport } from '../shared/contracts';
+import { HttpError } from '../shared/transport/http';
 import { hybridApi } from './api';
 
 const REFRESH_TYPES: GroupUpdateType[] = [ 'GroupJoined', 'UserJoined', 'UserLeft', 'PlayQueue', 'LeaderChanged' ];
@@ -25,7 +26,13 @@ export function useGroupSnapshot(transport: Transport | null) {
             .then(s => {
                 if (alive && s) setState(s);
             })
-            .catch(() => undefined);
+            .catch((err: unknown) => {
+                // The server answers 404/403 when this session is in no group: the group was
+                // removed or the session was dropped. Say so instead of showing an empty room.
+                if (alive && err instanceof HttpError && (err.status === 404 || err.status === 403)) {
+                    setLeftReason('NotInGroup');
+                }
+            });
         hybridApi.getContent(transport)
             .then(c => {
                 if (alive) setContent(c ?? []);

@@ -63,7 +63,7 @@ const SourcePanel: FC<SourcePanelProps> = ({ canStream, choice, probe, playing, 
             />
 
             {!playing && (
-                <Alert severity='info'>{globalize.translate('HybridSyncPlayNothingPlaying')}</Alert>
+                <Alert severity='info'>{globalize.translate(canStream ? 'HybridSyncPlayPickItemHint' : 'HybridSyncPlayWaitingForHost')}</Alert>
             )}
             {playing && !choice && (
                 <Alert severity='info'>{globalize.translate('HybridSyncPlayWaitingForFile', playing.Name)}</Alert>

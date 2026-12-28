@@ -12,6 +12,7 @@ import React, { type FC, useCallback, useEffect, useRef, useState } from 'react'
 import globalize from 'lib/globalize';
 
 import type { InviteInfo, Transport } from '../../shared/contracts';
+import { HttpError } from '../../shared/transport/http';
 import { hybridApi } from '../api';
 import { buildInviteUrl } from '../links';
 
@@ -57,7 +58,12 @@ const InvitePanel: FC<InvitePanelProps> = ({ transport, serverAddress, groupId, 
             setUrl(link);
             await copy(link);
         } catch (err) {
-            setError(globalize.translate('HybridSyncPlayInviteError') + (err instanceof Error ? ` (${err.message})` : ''));
+            if (err instanceof HttpError && err.status === 403) {
+                setError(globalize.translate('HybridSyncPlayInviteNotInGroup'));
+            } else {
+                const detail = err instanceof HttpError ? `HTTP ${err.status}` : (err as Error)?.message;
+                setError(globalize.translate('HybridSyncPlayInviteError') + (detail ? ` (${detail})` : ''));
+            }
         } finally {
             setBusy(false);
         }

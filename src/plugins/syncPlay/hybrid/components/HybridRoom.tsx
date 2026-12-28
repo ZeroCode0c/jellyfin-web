@@ -360,7 +360,7 @@ const HybridRoom: FC<HybridRoomProps> = ({
                         </IconButton>
                         <IconButton
                             onClick={onPlayPause}
-                            disabled={!session}
+                            disabled={!session || !playing}
                             aria-label={globalize.translate(isPlaying ? 'HybridSyncPlayPause' : 'HybridSyncPlayPlay')}
                         >
                             {isPlaying ? <Pause /> : <PlayArrow />}
@@ -397,7 +397,7 @@ const HybridRoom: FC<HybridRoomProps> = ({
                                 {globalize.translate('HybridSyncPlayManualOffset', formatSignedMs(manualOffsetMs))}
                             </Typography>
                         </Tooltip>
-                        <ButtonGroup size='small' variant='outlined' disabled={!session}>
+                        <ButtonGroup size='small' variant='outlined' disabled={!session || !playing}>
                             {OFFSET_STEPS.map(step => (
                                 <Button key={step} onClick={() => onOffset(step)}>
                                     {offsetStepLabel(step)}
@@ -408,7 +408,14 @@ const HybridRoom: FC<HybridRoomProps> = ({
                 </Paper>
 
                 {error && <Alert severity='error' onClose={() => setError(null)}>{error}</Alert>}
-                {leftReason && <Alert severity='warning'>{globalize.translate('HybridSyncPlayLeftGroup', leftReason)}</Alert>}
+                {leftReason && (
+                    <Alert
+                        severity='warning'
+                        action={<Button color='inherit' size='small' onClick={onLeave}>{globalize.translate('HybridSyncPlayLeave')}</Button>}
+                    >
+                        {globalize.translate('HybridSyncPlayLeftGroupHint')}
+                    </Alert>
+                )}
             </Stack>
 
             <Paper sx={{ width: { xs: '100%', md: 360 }, flexShrink: 0, alignSelf: 'flex-start', overflow: 'hidden' }}>
