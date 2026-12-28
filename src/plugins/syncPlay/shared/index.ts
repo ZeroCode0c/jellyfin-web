@@ -18,6 +18,7 @@ export {
 } from './sync/Reporting';
 export {
     AlignmentController, ALIGNMENT_PATH, ALIGNMENT_MIN_PLAYBACK_MS, ALIGNMENT_RETRY_DELAY_MS, ALIGNMENT_MAX_ATTEMPTS,
+    ALIGNMENT_REFRESH_PLAYBACK_MS, ALIGNMENT_FRAME_RATE, normalizeFeatures,
     type CaptureAlignment, type AlignmentHost
 } from './sync/AlignmentController';
 export type { CoreContext, TimeStats } from './sync/context';
