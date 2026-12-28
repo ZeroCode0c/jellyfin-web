@@ -489,6 +489,17 @@ describe('HybridSyncSession: commands and requests', () => {
         expect(timers.pending).toBe(0);
     });
 
+    it('is safe to start before joining and emits every group update (UserJoined/UserLeft)', async () => {
+        const updates: Array<[string, unknown]> = [];
+        session.on('groupUpdate', u => updates.push([u.Type, u.Data]));
+        await session.start();
+        await timers.advance(0);
+        expect(session.isJoined).toBe(false);
+        update('UserJoined', 'Ana');
+        update('UserLeft', 'Ana');
+        expect(updates).toEqual([['UserJoined', 'Ana'], ['UserLeft', 'Ana']]);
+    });
+
     it('resets on GroupLeft', async () => {
         await joined();
         update('PlayQueue', queue('NewPlaylist', 0));
