@@ -90,6 +90,22 @@ const randomId = () => {
 };
 
 /**
+ * Obtains a token bound to the caller's dedicated hybrid device (`<deviceId>-hybrid`).
+ * Jellyfin binds a WebSocket to the device of its token, so the hybrid page needs its own token
+ * to get a session separate from the main app (whose classic SyncPlay manager must not see
+ * hybrid group traffic).
+ */
+export async function fetchHybridDeviceToken(baseUrl: string, device: DeviceInfo, appToken: string): Promise<{ AccessToken: string; DeviceId: string }> {
+    const res = await fetch(joinUrl(baseUrl, 'SyncPlay/Hybrid/DeviceToken'), {
+        method: 'POST',
+        headers: { Authorization: authorizationHeader(device, appToken), 'Content-Type': 'application/json' },
+        body: '{}'
+    });
+    if (!res.ok) throw new Error(`SyncPlay/Hybrid/DeviceToken: HTTP ${res.status}`);
+    return res.json() as Promise<{ AccessToken: string; DeviceId: string }>;
+}
+
+/**
  * Device id of the hybrid player for a logged-in user. It differs from the main app's device id
  * so the hybrid page gets its own server session and the classic SyncPlay manager of the main
  * app never receives hybrid group traffic.

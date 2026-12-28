@@ -12,7 +12,7 @@ import ListItemText from '@mui/material/ListItemText';
 import Paper from '@mui/material/Paper';
 import Stack from '@mui/material/Stack';
 import Typography from '@mui/material/Typography';
-import React, { type FC, useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import React, { type FC, useCallback, useEffect, useRef, useState } from 'react';
 import { useNavigate, useSearchParams } from 'react-router-dom';
 
 import loading from 'components/loading/loading';
@@ -21,7 +21,7 @@ import globalize from 'lib/globalize';
 import { ServerConnections } from 'lib/jellyfin-apiclient';
 
 import type { GroupInfoDto } from '../../shared/contracts';
-import { hybridApi, hybridDeviceId } from '../api';
+import { fetchHybridDeviceToken, hybridApi } from '../api';
 import HybridRoom from '../components/HybridRoom';
 import { isHybridGroup } from '../links';
 import { type HybridCredentials, useHybridConnection } from '../useHybridConnection';
@@ -46,16 +46,29 @@ const HybridPage: FC = () => {
     const itemParam = searchParams.get('item');
 
     const apiClient = ServerConnections.currentApiClient();
-    const credentials = useMemo<HybridCredentials | null>(() => (apiClient ? {
-        baseUrl: apiClient.serverAddress(),
-        accessToken: apiClient.accessToken(),
-        device: {
-            deviceId: hybridDeviceId(apiClient.deviceId()),
+    const [ credentials, setCredentials ] = useState<HybridCredentials | null>(null);
+    const [ tokenError, setTokenError ] = useState<string | null>(null);
+    useEffect(() => {
+        if (!apiClient) return;
+        let cancelled = false;
+        const baseUrl = apiClient.serverAddress();
+        const appDevice = {
+            deviceId: apiClient.deviceId(),
             deviceName: apiClient.deviceName(),
             client: apiClient.appName(),
             version: apiClient.appVersion()
-        }
-    } : null), [ apiClient ]);
+        };
+        fetchHybridDeviceToken(baseUrl, appDevice, apiClient.accessToken())
+            .then(({ AccessToken, DeviceId }) => {
+                if (!cancelled) setCredentials({ baseUrl, accessToken: AccessToken, device: { ...appDevice, deviceId: DeviceId } });
+            })
+            .catch((err: unknown) => {
+                if (!cancelled) setTokenError(errorText(err));
+            });
+        return () => {
+            cancelled = true;
+        };
+    }, [ apiClient ]);
     const userId = apiClient?.getCurrentUserId();
 
     const { transport, error: connectionError } = useHybridConnection(credentials);
@@ -65,6 +78,12 @@ const HybridPage: FC = () => {
     useEffect(() => {
         loading.hide();
     }, []);
+
+    useEffect(() => {
+        if (tokenError) {
+            setPhase({ kind: 'error', message: globalize.translate('HybridSyncPlayConnectionError', tokenError) });
+        }
+    }, [ tokenError ]);
 
     useEffect(() => {
         if (connectionError) {
