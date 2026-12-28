@@ -1949,6 +1949,7 @@
     "HybridSyncPlayChangeFile": "Cambiar archivo",
     "HybridSyncPlayConnecting": "Conectando…",
     "HybridSyncPlayConnectionError": "No se pudo conectar con el servidor: {0}",
+    "HybridSyncPlayRemuxError": "No se pudo convertir este archivo para el navegador. Prueba el cliente mpv u otro archivo.",
     "HybridSyncPlayCopyInvite": "Copiar enlace de invitación",
     "HybridSyncPlayDiff": "Desfase {0} ms",
     "HybridSyncPlayDisplayName": "Tu nombre",

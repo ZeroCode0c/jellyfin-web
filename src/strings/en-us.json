@@ -1902,6 +1902,7 @@
     "HybridSyncPlayChangeFile": "Change file",
     "HybridSyncPlayConnecting": "Connecting…",
     "HybridSyncPlayConnectionError": "Could not connect to the server: {0}",
+    "HybridSyncPlayRemuxError": "Could not convert this file for the browser. Try the mpv client or another file.",
     "HybridSyncPlayCopyInvite": "Copy invite link",
     "HybridSyncPlayDiff": "Diff {0} ms",
     "HybridSyncPlayDisplayName": "Your name",

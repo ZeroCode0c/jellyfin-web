@@ -36,6 +36,7 @@ import {
     type PreparedMedia,
     prepareLocalFile,
     probeLocalFile,
+    REMUX_ERROR_EVENT,
     spqh1
 } from '../deps';
 import { formatSignedMs, formatTime } from '../format';
@@ -115,6 +116,14 @@ const HybridRoom: FC<HybridRoomProps> = ({
         return me?.Source ?? null;
     }, [ state, ownSessionId ]);
     const effectiveSource = ownSource ?? memberSource;
+
+    // ---- remux failures (web-media gives up after repeated chunk errors) ----
+    useEffect(() => {
+        if (!video) return;
+        const onRemuxError = () => setError(globalize.translate('HybridSyncPlayRemuxError'));
+        video.addEventListener(REMUX_ERROR_EVENT, onRemuxError);
+        return () => video.removeEventListener(REMUX_ERROR_EVENT, onRemuxError);
+    }, [ video ]);
 
     // ---- player over the <video> element ----
     useEffect(() => {

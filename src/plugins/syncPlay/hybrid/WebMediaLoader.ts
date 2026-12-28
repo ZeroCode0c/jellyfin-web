@@ -61,7 +61,10 @@ export class WebMediaLoader implements MediaLoader {
             const media = await this.options.getLocalMedia(req.playlistItemId);
             if (!media) throw new Error('No local file selected');
             this.current = media;
-            await media.attach(video);
+            // attach() positions the media itself (remux starts its first chunk there).
+            await media.attach(video, startPositionMs);
+            await waitForMetadata(video);
+            return;
         } else {
             this.current = null;
             video.src = buildStreamUrl(this.options.baseUrl, req.itemId, this.options.accessToken);

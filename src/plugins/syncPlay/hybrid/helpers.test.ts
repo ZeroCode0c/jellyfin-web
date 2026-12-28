@@ -11,8 +11,9 @@ const content = (runMs: number): ContentDescriptor => ({
     PlaylistItemId: 'p', ItemId: 'i', Name: 'Movie', RunTimeTicks: runMs * 10_000, IsPlaying: true
 });
 const report = (durationMs: number | null, playable: LocalFileReport['playable'] = 'native'): LocalFileReport => ({
-    container: 'mp4', videoCodec: 'h264', audioCodec: 'aac', durationMs, playable
-});
+    container: 'mp4', videoCodec: 'h264', audioCodec: 'aac', durationMs, playable,
+    tracks: [], videoTrack: null, audioTrack: null, mimeType: 'video/mp4', probedWith: 'sniffer'
+} as LocalFileReport);
 
 describe('describeCompatibility', () => {
     const keys = (r: LocalFileReport, c: ContentDescriptor | null) => describeCompatibility(r, c).map(m => m.key);
