@@ -94,7 +94,8 @@ const JoinPage: FC = () => {
     const credentials = useMemo<HybridCredentials | null>(() => (guest ? {
         baseUrl: guest.baseUrl,
         accessToken: guest.accessToken,
-        device
+        device,
+        userName: guest.userName
     } : null), [ guest, device ]);
     const { transport, error: connectionError } = useHybridConnection(credentials);
 

@@ -7,6 +7,24 @@ export interface HybridCredentials {
     baseUrl: string;
     accessToken: string;
     device: DeviceInfo;
+    /** Own user name: lets the transport find its session id when `GET Sessions` is forbidden (guests). */
+    userName?: string;
+}
+
+/** FetchTransport keeps reconnecting forever; the pages give up waiting after this long. */
+const CONNECT_TIMEOUT_MS = 20_000;
+
+function withTimeout(p: Promise<void>, ms: number): Promise<void> {
+    return new Promise<void>((resolve, reject) => {
+        const timer = setTimeout(() => reject(new Error('Timed out connecting to the server')), ms);
+        p.then(() => {
+            clearTimeout(timer);
+            resolve();
+        }, err => {
+            clearTimeout(timer);
+            reject(err);
+        });
+    });
 }
 
 /**
@@ -23,16 +41,22 @@ export function useHybridConnection(credentials: HybridCredentials | null) {
     const deviceName = credentials?.device.deviceName;
     const client = credentials?.device.client;
     const version = credentials?.device.version;
+    const userName = credentials?.userName;
 
     useEffect(() => {
         if (!baseUrl || !accessToken || !deviceId || !deviceName || !client || !version) return;
         const device = { deviceId, deviceName, client, version };
         let alive = true;
-        const t = createTransport({ baseUrl, accessToken, ...device });
+        const t = createTransport({ baseUrl, accessToken, ...device, userName });
         setError(null);
-        connectTransport(t)
-            .then(() => { if (alive) setTransport(t); })
-            .catch(err => { if (alive) setError(err instanceof Error ? err : new Error(String(err))); });
+        withTimeout(connectTransport(t), CONNECT_TIMEOUT_MS)
+            .then(() => {
+                if (alive) setTransport(t);
+            })
+            .catch(err => {
+                closeTransport(t);
+                if (alive) setError(err instanceof Error ? err : new Error(String(err)));
+            });
 
         const onUnload = () => leaveOnUnload(baseUrl, device, accessToken);
         window.addEventListener('pagehide', onUnload);
@@ -43,10 +67,9 @@ export function useHybridConnection(credentials: HybridCredentials | null) {
             setTransport(null);
             t.post('SyncPlay/Leave')
                 .catch(() => undefined)
-                .then(() => closeTransport(t))
-                .catch(() => undefined);
+                .then(() => closeTransport(t), () => closeTransport(t));
         };
-    }, [ baseUrl, accessToken, deviceId, deviceName, client, version ]);
+    }, [ baseUrl, accessToken, deviceId, deviceName, client, version, userName ]);
 
     return { transport, error };
 }
