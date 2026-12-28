@@ -1,10 +1,12 @@
 import { SyncPlayUserAccessType } from '@jellyfin/sdk/lib/generated-client/models/sync-play-user-access-type';
 import type { ApiClient } from 'jellyfin-apiclient';
+import ConnectedTv from '@mui/icons-material/ConnectedTv';
 import GroupAdd from '@mui/icons-material/GroupAdd';
 import PersonAdd from '@mui/icons-material/PersonAdd';
 import PersonOff from '@mui/icons-material/PersonOff';
 import PersonRemove from '@mui/icons-material/PersonRemove';
 import PlayCircle from '@mui/icons-material/PlayCircle';
+import Share from '@mui/icons-material/Share';
 import StopCircle from '@mui/icons-material/StopCircle';
 import Tune from '@mui/icons-material/Tune';
 import Divider from '@mui/material/Divider';
@@ -15,6 +17,7 @@ import ListSubheader from '@mui/material/ListSubheader';
 import Menu, { MenuProps } from '@mui/material/Menu';
 import MenuItem from '@mui/material/MenuItem';
 import React, { FC, useCallback, useEffect, useState } from 'react';
+import { useNavigate } from 'react-router-dom';
 
 import SyncPlayGroupListItem from 'apps/modern/features/syncPlay/components/SyncPlayGroupListItem';
 import { useCreateSyncPlayGroup } from 'apps/modern/features/syncPlay/hooks/api/useCreateSyncPlayGroup';
@@ -25,6 +28,7 @@ import { useSyncPlay } from 'apps/modern/features/syncPlay/hooks/useSyncPlay';
 import { useApi } from 'hooks/useApi';
 import globalize from 'lib/globalize';
 import { ServerConnections } from 'lib/jellyfin-apiclient';
+import { hybridPlayerPath, isHybridGroup } from 'plugins/syncPlay/hybrid/links';
 
 export const ID = 'app-sync-play-menu';
 
@@ -38,6 +42,7 @@ const SyncPlayMenu: FC<SyncPlayMenuProps> = ({
     onMenuClose
 }) => {
     const { serverId, user } = useApi();
+    const navigate = useNavigate();
     const {
         isActive: isSyncPlayEnabled,
         currentGroup,
@@ -80,6 +85,23 @@ const SyncPlayMenu: FC<SyncPlayMenuProps> = ({
             onSettled: onMenuClose
         });
     }, [ joinSyncPlayGroup, onMenuClose ]);
+
+    const openHybrid = useCallback((params?: Parameters<typeof hybridPlayerPath>[0]) => {
+        onMenuClose();
+        navigate(hybridPlayerPath(params));
+    }, [ navigate, onMenuClose ]);
+
+    const openHybridPlayerItem = (
+        <MenuItem
+            key='sync-play-open-hybrid'
+            onClick={() => openHybrid()}
+        >
+            <ListItemIcon>
+                <ConnectedTv />
+            </ListItemIcon>
+            <ListItemText primary={globalize.translate('HybridSyncPlayOpenPlayer')} />
+        </MenuItem>
+    );
 
     const onGroupSettingsClick = useCallback(async () => {
         if (!syncPlay) return;
@@ -157,6 +179,8 @@ const SyncPlayMenu: FC<SyncPlayMenuProps> = ({
                 />
             </MenuItem>
         );
+
+        menuItems.push(openHybridPlayerItem);
     } else if (!groups?.length && user?.Policy?.SyncPlayAccess !== SyncPlayUserAccessType.CreateAndJoinGroups) {
         menuItems.push(
             <MenuItem key='sync-play-unavailable' disabled>
@@ -169,11 +193,18 @@ const SyncPlayMenu: FC<SyncPlayMenuProps> = ({
     } else {
         if (groups && groups.length > 0) {
             groups.forEach(group => {
+                const isHybrid = isHybridGroup(group);
                 menuItems.push(
                     <ListItem key={group.GroupId}>
                         <SyncPlayGroupListItem
                             group={group}
-                            button={{
+                            isHybrid={isHybrid}
+                            button={isHybrid ? {
+                                // Hybrid groups are played in the standalone hybrid player
+                                onClick: () => group.GroupId && openHybrid({ groupId: group.GroupId }),
+                                tooltip: globalize.translate('HybridSyncPlayJoinGroup'),
+                                Icon: ConnectedTv
+                            } : {
                                 onClick: () => group.GroupId && onGroupJoinClick(group.GroupId),
                                 tooltip: globalize.translate('LabelSyncPlayJoinGroup'),
                                 Icon: PersonAdd
@@ -181,6 +212,19 @@ const SyncPlayMenu: FC<SyncPlayMenuProps> = ({
                         />
                     </ListItem>
                 );
+                if (isHybrid && group.GroupId) {
+                    menuItems.push(
+                        <MenuItem
+                            key={`sync-play-invite-${group.GroupId}`}
+                            onClick={() => openHybrid({ groupId: group.GroupId, invite: true })}
+                        >
+                            <ListItemIcon>
+                                <Share />
+                            </ListItemIcon>
+                            <ListItemText primary={globalize.translate('HybridSyncPlayInviteGuestFor', group.GroupName ?? '')} />
+                        </MenuItem>
+                    );
+                }
             });
 
             menuItems.push(
@@ -200,7 +244,24 @@ const SyncPlayMenu: FC<SyncPlayMenuProps> = ({
                     <ListItemText primary={globalize.translate('LabelSyncPlayNewGroupDescription')} />
                 </MenuItem>
             );
+            menuItems.push(
+                <MenuItem
+                    key='sync-play-new-hybrid-group'
+                    onClick={() => openHybrid({ create: true })}
+                >
+                    <ListItemIcon>
+                        <GroupAdd />
+                    </ListItemIcon>
+                    <ListItemText
+                        primary={globalize.translate('HybridSyncPlayNewGroup')}
+                        secondary={globalize.translate('HybridSyncPlayNewGroupDescription')}
+                        slotProps={{ secondary: { sx: { whiteSpace: 'normal', maxWidth: 280 } } }}
+                    />
+                </MenuItem>
+            );
         }
+
+        menuItems.push(openHybridPlayerItem);
     }
 
     const MenuListProps = isSyncPlayEnabled ? {

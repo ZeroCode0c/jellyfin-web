@@ -9,8 +9,37 @@ import globalize from '../../../lib/globalize';
 import playbackPermissionManager from './playbackPermissionManager';
 import { pluginManager } from '../../../components/pluginManager';
 import Events from '../../../utils/events.ts';
+import { hybridPlayerPath, isHybridGroup } from '../hybrid/links';
 
 import './groupSelectionMenu.scss';
+
+/**
+ * Opens the standalone hybrid SyncPlay player.
+ * @param {Object} [params] - See hybridPlayerPath.
+ */
+function openHybridPlayer(params) {
+    window.location.hash = '#' + hybridPlayerPath(params);
+}
+
+/**
+ * Handles the hybrid entries of the group menu.
+ * @param {string} id - Selected menu item id.
+ * @returns {boolean} True when the id was a hybrid action.
+ */
+function handleHybridMenuId(id) {
+    if (id === 'new-hybrid-group') {
+        openHybridPlayer({ create: true });
+    } else if (id === 'open-hybrid') {
+        openHybridPlayer();
+    } else if (id.startsWith('hybrid-join:')) {
+        openHybridPlayer({ groupId: id.substring('hybrid-join:'.length) });
+    } else if (id.startsWith('hybrid-invite:')) {
+        openHybridPlayer({ groupId: id.substring('hybrid-invite:'.length), invite: true });
+    } else {
+        return false;
+    }
+    return true;
+}
 
 /**
  * Class that manages the SyncPlay group selection menu.
@@ -49,14 +78,32 @@ class GroupSelectionMenu {
 
         apiClient.getSyncPlayGroups().then(function (response) {
             response.json().then(function (groups) {
-                const menuItems = groups.map(function (group) {
-                    return {
-                        name: group.GroupName,
-                        icon: 'person',
-                        id: group.GroupId,
-                        selected: false,
-                        secondaryText: group.Participants.join(', ')
-                    };
+                const menuItems = [];
+                groups.forEach(function (group) {
+                    if (isHybridGroup(group)) {
+                        // Hybrid groups are played in the standalone hybrid player
+                        menuItems.push({
+                            name: group.GroupName + ' (' + globalize.translate('HybridSyncPlayGroupBadge') + ')',
+                            icon: 'connected_tv',
+                            id: 'hybrid-join:' + group.GroupId,
+                            selected: false,
+                            secondaryText: group.Participants.join(', ')
+                        });
+                        menuItems.push({
+                            name: globalize.translate('HybridSyncPlayInviteGuestFor', group.GroupName),
+                            icon: 'share',
+                            id: 'hybrid-invite:' + group.GroupId,
+                            selected: false
+                        });
+                    } else {
+                        menuItems.push({
+                            name: group.GroupName,
+                            icon: 'person',
+                            id: group.GroupId,
+                            selected: false,
+                            secondaryText: group.Participants.join(', ')
+                        });
+                    }
                 });
 
                 if (policy.SyncPlayAccess === 'CreateAndJoinGroups') {
@@ -66,6 +113,22 @@ class GroupSelectionMenu {
                         id: 'new-group',
                         selected: true,
                         secondaryText: globalize.translate('LabelSyncPlayNewGroupDescription')
+                    });
+                    menuItems.push({
+                        name: globalize.translate('HybridSyncPlayNewGroup'),
+                        icon: 'group_add',
+                        id: 'new-hybrid-group',
+                        selected: false,
+                        secondaryText: globalize.translate('HybridSyncPlayNewGroupDescription')
+                    });
+                }
+
+                if (menuItems.length > 0) {
+                    menuItems.push({
+                        name: globalize.translate('HybridSyncPlayOpenPlayer'),
+                        icon: 'connected_tv',
+                        id: 'open-hybrid',
+                        selected: false
                     });
                 }
 
@@ -86,6 +149,9 @@ class GroupSelectionMenu {
                 };
 
                 actionsheet.show(menuOptions).then(function (id) {
+                    if (id && handleHybridMenuId(id)) {
+                        return;
+                    }
                     if (id == 'new-group') {
                         apiClient.createSyncPlayGroup({
                             GroupName: globalize.translate('SyncPlayGroupDefaultTitle', user.localUser.Name)
@@ -150,6 +216,13 @@ class GroupSelectionMenu {
         });
 
         menuItems.push({
+            name: globalize.translate('HybridSyncPlayOpenPlayer'),
+            icon: 'connected_tv',
+            id: 'open-hybrid',
+            selected: false
+        });
+
+        menuItems.push({
             name: globalize.translate('LabelSyncPlayLeaveGroup'),
             icon: 'meeting_room',
             id: 'leave-group',
@@ -167,6 +240,9 @@ class GroupSelectionMenu {
         };
 
         actionsheet.show(menuOptions).then((id) => {
+            if (id && handleHybridMenuId(id)) {
+                return;
+            }
             if (id == 'resume-playback') {
                 this.SyncPlay?.Manager.resumeGroupPlayback(apiClient);
             } else if (id == 'halt-playback') {

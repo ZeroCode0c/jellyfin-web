@@ -2,6 +2,7 @@ import type { GroupInfoDto } from '@jellyfin/sdk/lib/generated-client/models/gro
 import type { SvgIconComponent } from '@mui/icons-material';
 import AvatarGroup from '@mui/material/AvatarGroup';
 import Box from '@mui/material/Box';
+import Chip from '@mui/material/Chip';
 import IconButton from '@mui/material/IconButton';
 import Stack from '@mui/material/Stack';
 import Tooltip from '@mui/material/Tooltip';
@@ -9,6 +10,7 @@ import React, { type FC } from 'react';
 
 import UserAvatar from 'components/UserAvatar';
 import { useUsers } from 'hooks/useUsers';
+import globalize from 'lib/globalize';
 
 interface ButtonProps {
     onClick: () => void
@@ -19,10 +21,13 @@ interface ButtonProps {
 interface SyncPlayGroupListItemProps {
     group: GroupInfoDto
     button: ButtonProps
+    /** Shows a "Hybrid" badge (group created with Mode = Hybrid). */
+    isHybrid?: boolean
 }
 
 const SyncPlayGroupListItem: FC<SyncPlayGroupListItemProps> = ({
     group: currentGroup,
+    isHybrid = false,
     button: {
         onClick,
         tooltip,
@@ -40,6 +45,13 @@ const SyncPlayGroupListItem: FC<SyncPlayGroupListItemProps> = ({
         >
             <Box sx={{ lineHeight: 1.35 }}>
                 {currentGroup?.GroupName}
+                {isHybrid && (
+                    <Chip
+                        size='small'
+                        label={globalize.translate('HybridSyncPlayGroupBadge')}
+                        sx={{ ml: 1 }}
+                    />
+                )}
             </Box>
             <Stack
                 direction='row'
