@@ -62,7 +62,7 @@ const SourcePanel: FC<SourcePanelProps> = ({ canStream, choice, probe, playing, 
                 onChange={onInputChange}
             />
 
-            {!playing && (
+            {!playing && (!canStream || !choice) && (
                 <Alert severity='info'>{globalize.translate(canStream ? 'HybridSyncPlayPickItemHint' : 'HybridSyncPlayWaitingForHost')}</Alert>
             )}
             {playing && !choice && (

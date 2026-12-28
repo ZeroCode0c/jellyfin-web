@@ -1,6 +1,5 @@
 import { useEffect, useState } from 'react';
 
-import { leaveOnUnload } from './api';
 import { closeTransport, connectTransport, createTransport, type DeviceInfo, type HostTransport } from './deps';
 
 export interface HybridCredentials {
@@ -29,7 +28,11 @@ function withTimeout(p: Promise<void>, ms: number): Promise<void> {
 
 /**
  * Opens a FetchTransport for the given credentials and keeps it for the lifetime of the
- * component. On unmount (or page unload) it leaves the SyncPlay group and closes the socket.
+ * component. On unmount it leaves the SyncPlay group and closes the socket.
+ *
+ * A page unload does not leave: a reload would drop the member from its group (and delete the
+ * group when it was alone). The server keeps a hybrid member's place for a while after its
+ * socket closes and lets it rejoin; a closed tab leaves when that time is up.
  */
 export function useHybridConnection(credentials: HybridCredentials | null) {
     const [ transport, setTransport ] = useState<HostTransport | null>(null);
@@ -58,12 +61,8 @@ export function useHybridConnection(credentials: HybridCredentials | null) {
                 if (alive) setError(err instanceof Error ? err : new Error(String(err)));
             });
 
-        const onUnload = () => leaveOnUnload(baseUrl, device, accessToken);
-        window.addEventListener('pagehide', onUnload);
-
         return () => {
             alive = false;
-            window.removeEventListener('pagehide', onUnload);
             setTransport(null);
             t.post('SyncPlay/Leave')
                 .catch(() => undefined)

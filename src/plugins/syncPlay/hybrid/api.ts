@@ -1,5 +1,5 @@
 /** Small typed wrappers over the Transport for the hybrid pages. */
-import type { ContentDescriptor, GroupInfoDto, HybridGroupState, InviteInfo, Transport } from '../shared/contracts';
+import type { ContentDescriptor, GroupInfoDto, HybridGroupState, IdentifyCandidate, IdentifyRequest, InviteInfo, Transport } from '../shared/contracts';
 import type { DeviceInfo } from './deps';
 import { joinUrl } from './links';
 
@@ -23,6 +23,7 @@ export const hybridApi = {
     getContent: (t: Transport) => t.get<ContentDescriptor[]>('SyncPlay/Hybrid/Content'),
     createInvite: (t: Transport, groupId: string) =>
         t.post<InviteInfo>('SyncPlay/Invites', { GroupId: groupId, ExpiresInMinutes: 240, MaxUses: 10 }),
+    identify: (t: Transport, request: IdentifyRequest) => t.post<IdentifyCandidate[]>('SyncPlay/Hybrid/Identify', request),
     setQueue: (t: Transport, itemIds: string[]) =>
         t.post<void>('SyncPlay/SetNewQueue', { PlayingQueue: itemIds, PlayingItemPosition: 0, StartPositionTicks: 0 }),
     logout: (t: Transport) => t.post<void>('Sessions/Logout'),
@@ -51,26 +52,14 @@ export function libraryItemLabel(item: LibraryItem): string {
     return item.ProductionYear ? `${item.Name} (${item.ProductionYear})` : item.Name;
 }
 
-/** `Authorization` header value (used for keepalive requests on page unload). */
+/** `Authorization` header value for requests outside the shared transport (the device token). */
 export function authorizationHeader(device: DeviceInfo, token?: string): string {
-    const q = (v: string) => v.replace(/"/g, '');
-    let header = `MediaBrowser Client="${q(device.client)}", Device="${encodeURIComponent(device.deviceName)}", DeviceId="${q(device.deviceId)}", Version="${q(device.version)}"`;
-    if (token) header += `, Token="${q(token)}"`;
+    // Same encoding as the shared FetchTransport (buildAuthHeader): the server decodes every value
+    // once, and the session is keyed by the decoded client name, so both must send it alike.
+    const e = (v: string) => encodeURIComponent(v.replace(/"/g, ''));
+    let header = `MediaBrowser Client="${e(device.client)}", Device="${e(device.deviceName)}", DeviceId="${e(device.deviceId)}", Version="${e(device.version)}"`;
+    if (token) header += `, Token="${e(token)}"`;
     return header;
-}
-
-/** Best effort `SyncPlay/Leave` that survives page unload. */
-export function leaveOnUnload(baseUrl: string, device: DeviceInfo, token: string): void {
-    try {
-        void fetch(joinUrl(baseUrl, 'SyncPlay/Leave'), {
-            method: 'POST',
-            keepalive: true,
-            headers: { Authorization: authorizationHeader(device, token), 'Content-Type': 'application/json' },
-            body: '{}'
-        }).catch(() => undefined);
-    } catch {
-        // ignore: the server drops the member when the WebSocket closes
-    }
 }
 
 const randomId = () => {
@@ -123,4 +112,27 @@ export function guestDeviceId(storage: Pick<Storage, 'getItem' | 'setItem'> | nu
     const id = `guest-${randomId()}`;
     storage?.setItem(GUEST_DEVICE_KEY, id);
     return id;
+}
+
+const decodeOnce = (v: string) => {
+    try {
+        return decodeURIComponent(v);
+    } catch {
+        return v;
+    }
+};
+
+/**
+ * The main app's device, as plain text. The app's ApiClient keeps its client name and version
+ * URL-encoded ("Jellyfin%20Web"); sent through an encoding header builder they would arrive as
+ * "Jellyfin%20Web" while the device token says "Jellyfin Web", and the server would make two
+ * sessions of one device: the one in the group would have no WebSocket and get no updates.
+ */
+export function appDeviceInfo(apiClient: { deviceId(): string; deviceName(): string; appName(): string; appVersion(): string }): DeviceInfo {
+    return {
+        deviceId: apiClient.deviceId(),
+        deviceName: decodeOnce(apiClient.deviceName()),
+        client: decodeOnce(apiClient.appName()),
+        version: decodeOnce(apiClient.appVersion())
+    };
 }

@@ -43,6 +43,7 @@ import { formatSignedMs, formatTime } from '../format';
 import { HtmlVideoSyncPlayer } from '../HtmlVideoSyncPlayer';
 import { useGroupSnapshot } from '../useGroupSnapshot';
 import { WebMediaLoader } from '../WebMediaLoader';
+import IdentifyPanel from './IdentifyPanel';
 import InvitePanel from './InvitePanel';
 import ItemPicker from './ItemPicker';
 import MemberList from './MemberList';
@@ -443,6 +444,16 @@ const HybridRoom: FC<HybridRoomProps> = ({
                     onPickFile={onPickFile}
                     onUseStream={onUseStream}
                 />
+                {!isGuest && choice?.kind === 'Local' && (
+                    <Stack sx={{ px: 2, pb: 2 }}>
+                        <IdentifyPanel
+                            transport={transport}
+                            file={choice.file}
+                            durationMs={choice.report.durationMs}
+                            hasQueue={!!playing}
+                        />
+                    </Stack>
+                )}
                 {!isGuest && (
                     <>
                         <Divider />

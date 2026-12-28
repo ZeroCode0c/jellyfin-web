@@ -21,7 +21,7 @@ import globalize from 'lib/globalize';
 import { ServerConnections } from 'lib/jellyfin-apiclient';
 
 import type { GroupInfoDto } from '../../shared/contracts';
-import { fetchHybridDeviceToken, hybridApi } from '../api';
+import { appDeviceInfo, fetchHybridDeviceToken, hybridApi } from '../api';
 import HybridRoom from '../components/HybridRoom';
 import { isHybridGroup } from '../links';
 import { type HybridCredentials, useHybridConnection } from '../useHybridConnection';
@@ -52,12 +52,7 @@ const HybridPage: FC = () => {
         if (!apiClient) return;
         let cancelled = false;
         const baseUrl = apiClient.serverAddress();
-        const appDevice = {
-            deviceId: apiClient.deviceId(),
-            deviceName: apiClient.deviceName(),
-            client: apiClient.appName(),
-            version: apiClient.appVersion()
-        };
+        const appDevice = appDeviceInfo(apiClient);
         fetchHybridDeviceToken(baseUrl, appDevice, apiClient.accessToken())
             .then(({ AccessToken, DeviceId }) => {
                 if (!cancelled) setCredentials({ baseUrl, accessToken: AccessToken, device: { ...appDevice, deviceId: DeviceId } });

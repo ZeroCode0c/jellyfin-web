@@ -1,7 +1,8 @@
 import { describe, expect, it } from 'vitest';
 
 import type { ContentDescriptor } from '../shared/contracts';
-import { authorizationHeader, guestDeviceId, hybridDeviceId, libraryItemLabel } from './api';
+import { buildAuthHeader } from '../shared/transport/http';
+import { appDeviceInfo, authorizationHeader, guestDeviceId, hybridDeviceId, libraryItemLabel } from './api';
 import { describeCompatibility } from './compat';
 import type { LocalFileReport } from './deps';
 import { formatSignedMs, formatTime } from './format';
@@ -80,8 +81,18 @@ describe('identity helpers', () => {
     it('builds the MediaBrowser authorization header', () => {
         const device = { client: 'Jellyfin Web', deviceName: 'My "PC"', deviceId: 'd1', version: '10.11' };
         expect(authorizationHeader(device))
-            .toBe('MediaBrowser Client="Jellyfin Web", Device="My%20%22PC%22", DeviceId="d1", Version="10.11"');
+            .toBe('MediaBrowser Client="Jellyfin%20Web", Device="My%20PC", DeviceId="d1", Version="10.11"');
         expect(authorizationHeader(device, 'tok')).toMatch(/, Token="tok"$/);
+    });
+
+    it('encodes the client like the shared transport, so one device makes one server session', () => {
+        // Regression: the app keeps "Jellyfin%20Web"; the token request sent it as is (server: "Jellyfin Web")
+        // and the transport encoded it again (server: "Jellyfin%20Web"), giving two sessions.
+        const device = appDeviceInfo({ deviceId: () => 'd1', deviceName: () => 'Chrome', appName: () => 'Jellyfin%20Web', appVersion: () => '13.0.0' });
+        expect(device.client).toBe('Jellyfin Web');
+        const clientOf = (header: string) => /Client="([^"]*)"/.exec(header)?.[1];
+        expect(clientOf(authorizationHeader(device))).toBe(clientOf(buildAuthHeader(device)));
+        expect(decodeURIComponent(clientOf(buildAuthHeader(device)) ?? '')).toBe('Jellyfin Web');
     });
 });
 
