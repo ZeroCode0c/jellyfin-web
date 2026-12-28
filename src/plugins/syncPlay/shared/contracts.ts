@@ -44,6 +44,9 @@ export interface PlayQueueUpdate {
     ShuffleMode: string; RepeatMode: string;
 }
 
+/** Data of a `StateUpdate` group update. */
+export interface GroupStateUpdate { State: GroupStateType; Reason: string }
+
 export interface GroupUpdate<T = unknown> { GroupId: string; Type: GroupUpdateType; Data: T }
 
 export interface MemberMetrics {
@@ -89,6 +92,8 @@ export interface ContentDescriptor {
     VideoCodec?: string | null; AudioCodec?: string | null; IsPlaying: boolean;
 }
 
+export interface InviteCreateRequest { GroupId: string; ExpiresInMinutes?: number; MaxUses?: number }
+export interface InviteRedeemRequest { Token: string; DisplayName: string }
 export interface InviteInfo { Token: string; GroupId: string; ExpiresAt: string; MaxUses: number; Uses: number; JoinPath: string }
 export interface InviteRedeemResult { AccessToken: string; UserId: string; UserName: string; ServerId: string; GroupId: string; ExpiresAt: string }
 
@@ -166,6 +171,8 @@ export interface SyncSettings {
     heartbeatIntervalMs: number; // 1000
     metricsIntervalMs: number; // 5000
     alignmentSampleSeconds: number; // 30
+    /** Time the player must stay in `waiting` before Buffering is reported (classic uses 3000). */
+    bufferingThresholdMs: number; // 1000
 }
 
 // ---------- the core API (implemented in shared/HybridSyncSession.ts) ----------
