@@ -86,6 +86,12 @@ const HybridRoom: FC<HybridRoomProps> = ({
     const { state, content, leftReason } = useGroupSnapshot(transport);
     const ownSessionId = transport.getSessionId();
 
+    // The session may have been taken to another group (another tab of this account: the web
+    // client keeps one session per device). The server then sends that other group's state,
+    // which is not this room's: say the group was lost instead of showing somebody else's.
+    const takenAway = !!state && state.GroupId !== groupId;
+    const lostGroup = leftReason !== null || takenAway;
+
     const [ video, setVideo ] = useState<HTMLVideoElement | null>(null);
     const [ player, setPlayer ] = useState<HtmlVideoSyncPlayer | null>(null);
     const [ choice, setChoice ] = useState<SourceChoice | null>(autoStream ? { kind: 'Stream' } : null);
@@ -115,7 +121,13 @@ const HybridRoom: FC<HybridRoomProps> = ({
         const me = state?.Members.filter(m => m.SessionId === ownSessionId)[0];
         return me?.Source ?? null;
     }, [ state, ownSessionId ]);
-    const effectiveSource = ownSource ?? memberSource;
+    // A status of another item is stale: the group moved on (another item, or this session was
+    // taken to another group). Showing it would claim a verdict the server no longer holds, and
+    // its scale and offset would place playback wrong, so only the one of what is playing counts.
+    const forPlaying = (source: MemberSourceStatus | null) => (
+        source && playing && !takenAway && source.PlaylistItemId === playing.PlaylistItemId ? source : null
+    );
+    const effectiveSource = forPlaying(ownSource) ?? forPlaying(memberSource);
 
     // ---- remux failures (web-media gives up after repeated chunk errors) ----
     useEffect(() => {
@@ -433,7 +445,7 @@ const HybridRoom: FC<HybridRoomProps> = ({
                 </Paper>
 
                 {error && <Alert severity='error' onClose={() => setError(null)}>{error}</Alert>}
-                {leftReason && (
+                {lostGroup && (
                     <Alert
                         severity='warning'
                         action={<Button color='inherit' size='small' onClick={onLeave}>{globalize.translate('HybridSyncPlayLeave')}</Button>}
