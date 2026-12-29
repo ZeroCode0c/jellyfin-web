@@ -6,6 +6,7 @@ import type { InviteInfo } from '../shared/contracts';
 
 export const HYBRID_PLAYER_ROUTE = 'syncplay/hybrid';
 export const HYBRID_JOIN_ROUTE = 'syncplay/join';
+export const HYBRID_MPV_ROUTE = 'syncplay/mpv';
 
 export interface HybridPlayerParams {
     groupId?: string | null;
@@ -64,6 +65,18 @@ export function buildInviteUrl(serverAddress: string, invite: Pick<InviteInfo, '
     const joinPath = invite.JoinPath || `web/#/${HYBRID_JOIN_ROUTE}?invite=${encodeURIComponent(invite.Token)}`;
     if (/^https?:\/\//i.test(joinPath)) return joinPath;
     return joinUrl(serverAddress, joinPath);
+}
+
+/**
+ * Absolute link that hands somebody straight to the mpv client: one step, no account, no web
+ * room. It is an ordinary https link so it survives being pasted anywhere — a `syncplay-mpv://`
+ * link is not something a chat window will turn into a link — and the page it opens does nothing
+ * but pass the invite on to the client.
+ */
+export function buildMpvInviteUrl(serverAddress: string, token: string, itemId?: string | null): string {
+    const item = itemId ? `&item=${encodeURIComponent(itemId)}` : '';
+    const query = `invite=${encodeURIComponent(token)}${item}`;
+    return joinUrl(serverAddress, `web/#/${HYBRID_MPV_ROUTE}?${query}`);
 }
 
 /** Reads a query parameter from a router `location.search` string. */

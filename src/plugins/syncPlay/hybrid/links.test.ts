@@ -1,14 +1,7 @@
 /* eslint-disable sonarjs/no-clear-text-protocols -- LAN servers commonly use plain http */
 import { describe, expect, it } from 'vitest';
 
-import {
-    buildInviteUrl,
-    getQueryParam,
-    hybridPlayerPath,
-    isHybridGroup,
-    resolveGuestServer,
-    serverBaseFromPageUrl
-} from './links';
+import { buildInviteUrl, buildMpvInviteUrl, getQueryParam, hybridPlayerPath, isHybridGroup, resolveGuestServer, serverBaseFromPageUrl } from './links';
 
 describe('hybridPlayerPath', () => {
     it('builds router paths', () => {
@@ -104,3 +97,20 @@ describe('resolveGuestServer', () => {
     });
 });
 /* eslint-enable sonarjs/no-clear-text-protocols */
+
+describe('the link that hands somebody straight to mpv', () => {
+    it('is an ordinary https link, so it survives being pasted anywhere', () => {
+        expect(buildMpvInviteUrl('https://media.example.org', 'tok_-123', 'item-1'))
+            .toBe('https://media.example.org/web/#/syncplay/mpv?invite=tok_-123&item=item-1');
+    });
+
+    it('keeps a server under a path, and needs no item', () => {
+        expect(buildMpvInviteUrl('https://example.org/jellyfin/', 'tok'))
+            .toBe('https://example.org/jellyfin/web/#/syncplay/mpv?invite=tok');
+    });
+
+    it('escapes a token that is not url-safe', () => {
+        expect(buildMpvInviteUrl('https://10.0.0.2:8096', 'a+b'))
+            .toBe('https://10.0.0.2:8096/web/#/syncplay/mpv?invite=a%2Bb');
+    });
+});

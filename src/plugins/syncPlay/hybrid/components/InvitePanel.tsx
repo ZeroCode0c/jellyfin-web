@@ -12,7 +12,7 @@ import { copy } from 'scripts/clipboard';
 import type { InviteInfo, Transport } from '../../shared/contracts';
 import { HttpError } from '../../shared/transport/http';
 import { getOrCreateInvite, isInviteUsable } from '../api';
-import { buildInviteUrl } from '../links';
+import { buildInviteUrl, buildMpvInviteUrl } from '../links';
 
 interface InvitePanelProps {
     transport: Transport;
@@ -22,9 +22,11 @@ interface InvitePanelProps {
     memberCount: number;
     /** Show the link right away (menu "Invite guest"). */
     initiallyOpen?: boolean;
+    /** What the group is watching, so the mpv link can name it. */
+    itemId?: string | null;
 }
 
-const InvitePanel: FC<InvitePanelProps> = ({ transport, serverAddress, groupId, memberCount, initiallyOpen }) => {
+const InvitePanel: FC<InvitePanelProps> = ({ transport, serverAddress, groupId, memberCount, initiallyOpen, itemId }) => {
     const [ invite, setInvite ] = useState<InviteInfo | null>(null);
     const [ open, setOpen ] = useState(!!initiallyOpen);
     const [ copied, setCopied ] = useState<boolean | null>(null);
@@ -84,12 +86,26 @@ const InvitePanel: FC<InvitePanelProps> = ({ transport, serverAddress, groupId, 
                         size='small'
                         value={buildInviteUrl(serverAddress, invite)}
                         onFocus={e => e.target.select()}
-                        slotProps={{ input: { readOnly: true } }}
+                        slotProps={{ input: { readOnly: true }, htmlInput: { 'aria-label': 'invite link' } }}
                     />
                     <Typography variant='caption' color='text.secondary'>
                         {globalize.translate('HybridSyncPlayInviteExpires',
                             new Date(invite.ExpiresAt).toLocaleString(), invite.MaxUses)}
                     </Typography>
+                    {/*
+                      * The same invite, pointed at a page that does nothing but hand it to mpv.
+                      * For somebody who is going to watch in mpv anyway, the web room is a stop
+                      * on the way to nowhere: this link is one step from the message to playing.
+                      */}
+                    <Typography variant='caption' color='text.secondary'>
+                        {globalize.translate('HybridSyncPlayInviteForMpv')}
+                    </Typography>
+                    <TextField
+                        size='small'
+                        value={buildMpvInviteUrl(serverAddress, invite.Token, itemId)}
+                        onFocus={e => e.target.select()}
+                        slotProps={{ input: { readOnly: true }, htmlInput: { 'aria-label': 'mpv link' } }}
+                    />
                 </>
             )}
         </Stack>

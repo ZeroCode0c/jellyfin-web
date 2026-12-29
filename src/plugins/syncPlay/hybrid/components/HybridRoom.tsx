@@ -567,6 +567,7 @@ const HybridRoom: FC<HybridRoomProps> = ({
                             groupId={groupId}
                             memberCount={state?.Members.length ?? 0}
                             initiallyOpen={autoInvite}
+                            itemId={playing?.ItemId ?? null}
                         />
                     </>
                 )}

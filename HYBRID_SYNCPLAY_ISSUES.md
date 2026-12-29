@@ -47,15 +47,18 @@ only cover SRT/WebVTT, which these files do not use.
 
 A group owner cannot kick a member or revoke a guest's access short of ending the party.
 
-### 5. A browser guest cannot be handed over to mpv
+### 5. A guest in the web room still has no mpv button
 
-The handover works for a logged-in member (see the closed table): the room asks the server
-for a handover invite and the client redeems it into a session for that same account.
+Somebody invited into the room sees no **Watch in mpv** button: it hands over an account,
+and a guest has none. They are given a one-step link instead
+(`#/syncplay/mpv?invite=…`, closed table), which skips the room altogether — so the
+button inside the room is only missing for somebody who came in through the room first
+and then decided they would rather watch in mpv. Offering it there would mean minting a
+second guest identity for the same person, who would then be in the group twice.
 
-A guest has no account to hand over, so the button is not shown to one. Handing a guest
-its *own* invite token instead would work — the client already redeems guest invites — but
-a guest token cannot read `/Items/{id}` (403, measured), so the client would have to ask
-which file to play with nothing to suggest.
+One measured consequence of the guest route: a guest token cannot read `/Items/{id}`
+(403), so the file dialog cannot open on the server's own copy. It opens in the guest's
+media folder instead (`mediaDir`), which is the second rung of that ladder.
 
 ### 7. Handing over leaves the browser in the group too
 
@@ -91,6 +94,7 @@ the one place errors currently show up.
 | Handing over demanded a separate CLI login, though the browser was already logged in | `SyncPlayGuestServiceTests` (handover invite), `mpv.spec.mjs` |
 | A `Terminal=true` desktop entry died silently (glib falls back to a broken xterm) | measured by hand on Hyprland; `syncplay-mpv-open` picks a terminal that exists |
 | The file had to be found by typing a path on a terminal | `choose-file.test.ts` (dialog, cancel, and the no-dialog fallback) |
+| Watching in mpv as a guest meant going through the web room first | `mpv.spec.mjs` ("una URL normal lleva a mpv en un paso"), `links.test.ts` |
 | An ffmpeg failure reported an exit code and hid its reason | — (visible in every log since) |
 | Playability predicted from codec tables instead of measured | `rehearse.test.ts`, `remux.spec.mjs` |
 | A generic codec string answered for the file's real profile | `probe.test.ts` |
