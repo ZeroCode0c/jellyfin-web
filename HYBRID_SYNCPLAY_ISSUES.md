@@ -70,6 +70,14 @@ than a blind leave.
 (avc1.6e0032)`), as the existing code already did. They reach the user through
 `HybridSyncPlayPlayableUnsupported`, which is translated, but the reason inside it is not.
 
+### 8. The handover still opens a terminal window
+
+Now that the file is asked for in the desktop's file dialog, the terminal the handover
+opens is only a log: it shows the sync status and holds the window open when the client
+fails. Dropping it would mean sending failures somewhere a person will see them
+(`notify-send`, or a dialog), which is worth doing deliberately rather than by deleting
+the one place errors currently show up.
+
 ## Closed, with the test that keeps them closed
 
 | What was wrong | Test |
@@ -82,6 +90,7 @@ than a blind leave.
 | No way to hand a room's session to the mpv client | `mpv.spec.mjs`, `handoff.test.ts` (both repos), `choose-file.test.ts` |
 | Handing over demanded a separate CLI login, though the browser was already logged in | `SyncPlayGuestServiceTests` (handover invite), `mpv.spec.mjs` |
 | A `Terminal=true` desktop entry died silently (glib falls back to a broken xterm) | measured by hand on Hyprland; `syncplay-mpv-open` picks a terminal that exists |
+| The file had to be found by typing a path on a terminal | `choose-file.test.ts` (dialog, cancel, and the no-dialog fallback) |
 | An ffmpeg failure reported an exit code and hid its reason | — (visible in every log since) |
 | Playability predicted from codec tables instead of measured | `rehearse.test.ts`, `remux.spec.mjs` |
 | A generic codec string answered for the file's real profile | `probe.test.ts` |
