@@ -207,6 +207,17 @@ const HybridRoom: FC<HybridRoomProps> = ({
             return { PlaylistItemId: item.PlaylistItemId, Kind: 'Stream' };
         }
         const { file, report } = current;
+        // The last rung of the ladder, and the only place that can take it: this is where the
+        // member tells the server what it is playing from. A file this browser cannot decode is
+        // not a source to declare — the room goes on with the server's stream when the library
+        // holds the item, and says plainly that it cannot when the item is a member's own file,
+        // which nobody can stream.
+        if (report.playable === 'unsupported') {
+            if (isGuest || item.IsLocalFile) throw new Error(report.reason ?? 'This browser cannot play the selected file');
+            setFellBack(report.reason ?? null);
+            setChoice({ kind: 'Stream' });
+            return { PlaylistItemId: item.PlaylistItemId, Kind: 'Stream' };
+        }
         const quickHash = await spqh1(readFileRange(file), file.size);
         return {
             PlaylistItemId: item.PlaylistItemId,
@@ -216,7 +227,7 @@ const HybridRoom: FC<HybridRoomProps> = ({
             DurationTicks: report.durationMs ? Math.round(report.durationMs * TICKS_PER_MS) : null,
             FileName: file.name
         };
-    }, []);
+    }, [ isGuest ]);
 
     // ---- the sync session: (re)started whenever the source choice changes ----
     useEffect(() => {
