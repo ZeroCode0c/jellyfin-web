@@ -47,12 +47,17 @@ only cover SRT/WebVTT, which these files do not use.
 
 A group owner cannot kick a member or revoke a guest's access short of ending the party.
 
-### 5. Hand the session over to the mpv client
+### 5. A browser guest cannot be handed over to mpv
 
-From inside a room, one button that opens `syncplay-mpv` already pointed at the group,
-so playback happens in a player that handles 10-bit, FLAC and ASS without argument. The
-client already takes `join-invite` and `join-group`; what is missing is a URL scheme it
-can be reached by (`x-scheme-handler/syncplay-mpv` in a `.desktop` file) and the button.
+The handover itself works (see the closed table): a room's **Watch in mpv** button opens
+`syncplay-mpv://join?group=…&item=…`, and the client asks which copy to play, suggesting
+the path the server keeps the item at.
+
+It joins with the client's own saved login, so somebody who joined the room as an invited
+guest — with no account on the server — has nothing to log in with. The link shape already
+carries `invite=`, and the client already redeems invites, so what is missing is the room
+handing a *guest* its invite token instead of the group id. A guest's invite is created in
+`InvitePanel`, not in the room, which is why it was left out.
 
 ### 6. Reasons shown to the user are not translated
 
@@ -69,6 +74,7 @@ can be reached by (`x-scheme-handler/syncplay-mpv` in a `.desktop` file) and the
 | ADTS AAC (MPEG-TS, AVI, FLV) lost all its audio on the way into MP4 | `args.wasm.test.ts` |
 | FLAC refused by the MP4 muxer as experimental | `args.wasm.test.ts` |
 | AC3 could not write its header | `args.wasm.test.ts` |
+| No way to hand a room's session to the mpv client | `mpv.spec.mjs`, `handoff.test.ts` (both repos), `choose-file.test.ts` |
 | An ffmpeg failure reported an exit code and hid its reason | — (visible in every log since) |
 | Playability predicted from codec tables instead of measured | `rehearse.test.ts`, `remux.spec.mjs` |
 | A generic codec string answered for the file's real profile | `probe.test.ts` |

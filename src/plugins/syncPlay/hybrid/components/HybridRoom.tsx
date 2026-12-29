@@ -1,4 +1,5 @@
 import Logout from '@mui/icons-material/Logout';
+import OpenInNew from '@mui/icons-material/OpenInNew';
 import Pause from '@mui/icons-material/Pause';
 import PlayArrow from '@mui/icons-material/PlayArrow';
 import SkipNext from '@mui/icons-material/SkipNext';
@@ -22,6 +23,7 @@ import React, { type FC, useCallback, useEffect, useMemo, useRef, useState } fro
 
 import globalize from 'lib/globalize';
 
+import { buildHandoffUrl } from '../../shared/handoff';
 import {
     type ContentDescriptor,
     type HybridSyncSessionApi,
@@ -344,6 +346,20 @@ const HybridRoom: FC<HybridRoomProps> = ({
         run(s => s.setManualOffsetMs(next));
     }, [ manualOffsetMs, run ]);
 
+    /*
+     * Where the mpv client picks this session up. A plain link, so the browser hands the scheme
+     * to the desktop the way it hands over any other, and so what is being handed over can be
+     * read off the page.
+     *
+     * It carries only what the server already knows — the group and the item — because this page
+     * cannot know where anybody keeps their copy. The client asks for the file at startup,
+     * suggesting the path the server keeps the item at, and takes any other path instead.
+     */
+    const mpvUrl = useMemo(
+        () => (playing ? buildHandoffUrl({ groupId, itemId: playing.ItemId }) : null),
+        [ groupId, playing ]
+    );
+
     const onUnmute = useCallback(() => {
         if (video) video.muted = false;
     }, [ video ]);
@@ -454,6 +470,20 @@ const HybridRoom: FC<HybridRoomProps> = ({
                         <Typography variant='body2' sx={{ flexGrow: 1 }} noWrap>
                             {playing?.Name ?? globalize.translate('HybridSyncPlayNothingPlaying')}
                         </Typography>
+                        <Tooltip title={globalize.translate('HybridSyncPlayWatchInMpvHelp')}>
+                            <span>
+                                <Button
+                                    size='small'
+                                    variant='outlined'
+                                    startIcon={<OpenInNew />}
+                                    component='a'
+                                    href={mpvUrl ?? undefined}
+                                    disabled={!mpvUrl}
+                                >
+                                    {globalize.translate('HybridSyncPlayWatchInMpv')}
+                                </Button>
+                            </span>
+                        </Tooltip>
                         <Tooltip title={globalize.translate('HybridSyncPlayManualOffsetHelp')}>
                             <Typography variant='caption'>
                                 {globalize.translate('HybridSyncPlayManualOffset', formatSignedMs(manualOffsetMs))}
