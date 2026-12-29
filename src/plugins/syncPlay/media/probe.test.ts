@@ -172,6 +172,19 @@ describe('decidePlayability', () => {
             .toMatchObject({ playable: 'remux-audio', targetAudioCodec: 'opus' });
     });
 
+    it('asks about the profile the file actually has, not about the codec in general', () => {
+        // 10-bit H.264 (avc1.6e…). Firefox decodes plenty of H.264 and none of this one, so
+        // answering with a generic 8-bit string would wave the file through into a dead room.
+        const noTenBit: MediaCapabilities = {
+            canPlayType: () => '',
+            isTypeSupported: m => m.startsWith('video/mp4') && !/avc1\.6e/.test(m)
+        };
+        const decision = decidePlayability('matroska', v('h264', 'avc1.6e000d'), a('flac', 'flac'), noTenBit);
+        expect(decision.playable).toBe('unsupported');
+        expect(decision.reason).toContain('avc1.6e000d');
+        expect(decision.plans ?? []).toHaveLength(0);
+    });
+
     it('rejects codecs browsers never decode, DRM and empty files', () => {
         expect(decidePlayability('matroska', v('mpeg2video'), a('aac'), chrome).playable).toBe('unsupported');
         expect(decidePlayability('mp4', v('encrypted'), null, chrome).reason).toMatch(/DRM/);

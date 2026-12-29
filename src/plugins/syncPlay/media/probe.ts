@@ -104,10 +104,13 @@ function msePlans(video: TrackInfo | null, audio: TrackInfo | null, caps: MediaC
     if (!MSE_MP4_VIDEO.has(video.codec)) {
         return { playable: 'unsupported', reason: `Video codec ${video.codec} cannot be played by browsers` };
     }
-    const vCandidates = [video.codecString, mp4CodecString(video.codec)].filter((c): c is string => !!c);
-    const vStr = vCandidates.find(c => caps.isTypeSupported(`video/mp4; codecs="${c}"`));
-    if (!vStr) {
-        return { playable: 'unsupported', reason: `This browser cannot decode ${video.codec} video (${vCandidates[0] ?? '?'})` };
+    // The file's own codec string is the only one worth asking about. Falling back to a generic
+    // one when the browser refuses this one asks "can you play some H.264?", which it always can:
+    // a 10-bit file (avc1.6e…) then sails past the check on the strength of an 8-bit answer and
+    // dies later, in a room somebody has already joined.
+    const vStr = video.codecString ?? mp4CodecString(video.codec);
+    if (!vStr || !caps.isTypeSupported(`video/mp4; codecs="${vStr}"`)) {
+        return { playable: 'unsupported', reason: `This browser cannot decode ${video.codec} video (${vStr ?? '?'})` };
     }
     if (!audio) return { playable: 'remux', plans: [{ playable: 'remux' }] };
 

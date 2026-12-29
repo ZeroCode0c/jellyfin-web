@@ -1954,6 +1954,7 @@
     "HybridSyncPlayPlayableRemux": "The file will be remuxed in the browser (no re-encoding).",
     "HybridSyncPlayPlayableRemuxAudio": "The file will be remuxed and its audio converted in the browser; this takes some CPU.",
     "HybridSyncPlayPlayableUnsupported": "This browser cannot play this file: {0}",
+    "HybridSyncPlayFellBackToStream": "Playing the server's stream instead: {0}",
     "HybridSyncPlayPrevious": "Previous",
     "HybridSyncPlayProbeReport": "{0} · video {1} · audio {2} · {3}",
     "HybridSyncPlayProbing": "Analyzing {0}…",

@@ -101,6 +101,8 @@ const HybridRoom: FC<HybridRoomProps> = ({
     const [ diff, setDiff ] = useState<number | null>(null);
     const [ syncAction, setSyncAction ] = useState<{ text: string; at: number } | null>(null);
     const [ error, setError ] = useState<string | null>(null);
+    /** Why the room is on the server's stream although a local file was picked. */
+    const [ fellBack, setFellBack ] = useState<string | null>(null);
     const [ positionMs, setPositionMs ] = useState(0);
     const [ isPlaying, setIsPlaying ] = useState(false);
     const [ muted, setMuted ] = useState(false);
@@ -115,6 +117,9 @@ const HybridRoom: FC<HybridRoomProps> = ({
 
     const playing: ContentDescriptor | null = useMemo(
         () => content.filter(c => c.IsPlaying)[0] ?? null, [ content ]);
+    // The server can only serve what the library holds: a member's own file is nobody else's to
+    // stream, so there is nothing to fall back to for it.
+    const canStream = !isGuest && !!playing && !playing.IsLocalFile;
 
     // Source status from the snapshot when no SourceStatus update has arrived yet.
     const memberSource = useMemo(() => {
@@ -260,10 +265,19 @@ const HybridRoom: FC<HybridRoomProps> = ({
             .then(report => {
                 setProbe({ status: 'idle' });
                 setOwnSource(null);
+                // The browser can do nothing with this file. When the library holds the same item
+                // the room carries on with the server's stream instead of stopping at a verdict;
+                // when it does not (a member's own file), saying so plainly is all that is left.
+                if (report.playable === 'unsupported' && canStream) {
+                    setFellBack(report.reason ?? null);
+                    setChoice({ kind: 'Stream' });
+                    return;
+                }
+                setFellBack(null);
                 setChoice({ kind: 'Local', file, report });
             })
             .catch(err => setProbe({ status: 'error', fileName: file.name, message: String(err?.message ?? err) }));
-    }, []);
+    }, [ canStream ]);
 
     // ---- the first file chosen is what the group watches ----
     const watchFile = useCallback(async (replace: boolean) => {
@@ -445,6 +459,11 @@ const HybridRoom: FC<HybridRoomProps> = ({
                 </Paper>
 
                 {error && <Alert severity='error' onClose={() => setError(null)}>{error}</Alert>}
+                {fellBack && (
+                    <Alert severity='info' onClose={() => setFellBack(null)}>
+                        {globalize.translate('HybridSyncPlayFellBackToStream', fellBack)}
+                    </Alert>
+                )}
                 {lostGroup && (
                     <Alert
                         severity='warning'
@@ -472,7 +491,7 @@ const HybridRoom: FC<HybridRoomProps> = ({
                 <MemberList state={state} ownSessionId={ownSessionId} />
                 <Divider />
                 <SourcePanel
-                    canStream={!isGuest && !!playing && !playing.IsLocalFile}
+                    canStream={canStream}
                     choice={choice}
                     probe={probe}
                     playing={playing}
