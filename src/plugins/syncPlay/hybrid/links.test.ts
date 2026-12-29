@@ -16,6 +16,7 @@ describe('hybridPlayerPath', () => {
         expect(hybridPlayerPath({ create: true })).toBe('/syncplay/hybrid?create=1');
         expect(hybridPlayerPath({ groupId: 'a b', invite: true, item: 'x&y' }))
             .toBe('/syncplay/hybrid?groupId=a%20b&invite=1&item=x%26y');
+        expect(hybridPlayerPath({ create: true, item: 'x', positionTicks: 50 })).toBe('/syncplay/hybrid?create=1&item=x&position=50');
     });
 });
 

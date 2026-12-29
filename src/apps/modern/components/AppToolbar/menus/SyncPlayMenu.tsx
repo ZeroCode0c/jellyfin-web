@@ -25,10 +25,12 @@ import { useJoinSyncPlayGroup } from 'apps/modern/features/syncPlay/hooks/api/us
 import { useLeaveSyncPlayGroup } from 'apps/modern/features/syncPlay/hooks/api/useLeaveSyncPlayGroup';
 import { useSyncPlayGroups } from 'apps/modern/features/syncPlay/hooks/api/useSyncPlayGroups';
 import { useSyncPlay } from 'apps/modern/features/syncPlay/hooks/useSyncPlay';
+import { playbackManager } from 'components/playback/playbackmanager';
 import { useApi } from 'hooks/useApi';
 import globalize from 'lib/globalize';
 import { ServerConnections } from 'lib/jellyfin-apiclient';
 import { hybridPlayerPath, isHybridGroup } from 'plugins/syncPlay/hybrid/links';
+import { getWatching } from 'plugins/syncPlay/hybrid/watch';
 
 export const ID = 'app-sync-play-menu';
 
@@ -88,7 +90,8 @@ const SyncPlayMenu: FC<SyncPlayMenuProps> = ({
 
     const openHybrid = useCallback((params?: Parameters<typeof hybridPlayerPath>[0]) => {
         onMenuClose();
-        navigate(hybridPlayerPath(params));
+        // Opened while watching something: that is what the group is going to watch.
+        navigate(hybridPlayerPath({ ...params, ...getWatching(playbackManager) }));
     }, [ navigate, onMenuClose ]);
 
     const openHybridPlayerItem = (

@@ -56,6 +56,7 @@ New (owner of controller code: **server-guests**; logic behind `HandleRequest`: 
 |---|---|---|
 | POST `SyncPlay/Hybrid/Metrics` | `MemberMetrics` → 204 | `ReportMetricsGroupRequest` |
 | POST `SyncPlay/Hybrid/Source` | `SourceDeclaration` → 204 | `DeclareSourceGroupRequest` |
+| POST `SyncPlay/Hybrid/LocalFile` | `LocalFileRequest` (hash, size, name, duration, `Replace`) → 204 | `UseLocalFileGroupRequest` |
 | POST `SyncPlay/Hybrid/Heartbeat` | `LeaderHeartbeat` → 204 | `LeaderHeartbeatGroupRequest` |
 | POST `SyncPlay/Hybrid/Alignment` | `AlignmentSample` → 204 (result arrives as `SourceStatus` update) | `AlignmentSampleGroupRequest` |
 | POST `SyncPlay/Hybrid/ManualOffset` | `{ "OffsetTicks": long }` → 204 | `SetManualOffsetGroupRequest` |
@@ -123,6 +124,12 @@ Classic groups behave exactly as today. Hybrid groups (`Group.Mode == Hybrid`):
 
 **Members** (`GroupMember` gains): `IsGuest`, `Metrics`, `MetricsAt`, `Source` (`MemberSourceStatus`),
 `ManualOffsetTicks`, `LastHeartbeatAt`, `Score`, `ToleranceMs`.
+
+**What the group watches** is never picked from a list. A group created while watching something in the web client
+goes on with that item from that position (streaming, for whoever was watching). Otherwise the first local file a
+member chooses (`LocalFile`, guests included) decides: the library item it is (same hash, or the only name match), or
+the bare file under a made-up item id when the library does not have it. Later files change nothing unless a non-guest
+sends `Replace`. A bare file cannot be streamed, and copies of it that differ align by manual offset only.
 
 **Source matching** on `DeclareSource` (for the playing playlist item only; others are stored):
 - `Stream`/`Transcode` from a non-guest with library access → `ExactMatch` (offset 0, scale 1).

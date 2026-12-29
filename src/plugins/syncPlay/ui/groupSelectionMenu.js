@@ -7,9 +7,11 @@ import toast from '../../../components/toast/toast';
 import actionsheet from '../../../components/actionSheet/actionSheet';
 import globalize from '../../../lib/globalize';
 import playbackPermissionManager from './playbackPermissionManager';
+import { playbackManager } from '../../../components/playback/playbackmanager';
 import { pluginManager } from '../../../components/pluginManager';
 import Events from '../../../utils/events.ts';
 import { hybridPlayerPath, isHybridGroup } from '../hybrid/links';
+import { getWatching } from '../hybrid/watch';
 
 import './groupSelectionMenu.scss';
 
@@ -18,7 +20,8 @@ import './groupSelectionMenu.scss';
  * @param {Object} [params] - See hybridPlayerPath.
  */
 function openHybridPlayer(params) {
-    window.location.hash = '#' + hybridPlayerPath(params);
+    // Opened while watching something: that is what the group is going to watch.
+    window.location.hash = '#' + hybridPlayerPath({ ...params, ...getWatching(playbackManager) });
 }
 
 /**

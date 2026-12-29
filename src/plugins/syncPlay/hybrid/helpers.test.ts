@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest';
 
 import type { ContentDescriptor } from '../shared/contracts';
 import { buildAuthHeader } from '../shared/transport/http';
-import { appDeviceInfo, authorizationHeader, guestDeviceId, hybridDeviceId, libraryItemLabel } from './api';
+import { appDeviceInfo, authorizationHeader, guestDeviceId, hybridDeviceId } from './api';
 import { describeCompatibility } from './compat';
 import type { LocalFileReport } from './deps';
 import { formatSignedMs, formatTime } from './format';
@@ -97,12 +97,6 @@ describe('identity helpers', () => {
 });
 
 describe('misc', () => {
-    it('labels episodes like the server content descriptor', () => {
-        expect(libraryItemLabel({ Id: '1', Name: 'Pilot', Type: 'Episode', SeriesName: 'Show', ParentIndexNumber: 1, IndexNumber: 2 }))
-            .toBe('Show – S01E02 – Pilot');
-        expect(libraryItemLabel({ Id: '1', Name: 'Film', ProductionYear: 1999 })).toBe('Film (1999)');
-    });
-
     it('builds the static stream URL', () => {
         expect(buildStreamUrl('https://h/base/', 'abc', 't k'))
             .toBe('https://h/base/Videos/abc/stream?static=true&ApiKey=t%20k');

@@ -15,7 +15,9 @@ import Typography from '@mui/material/Typography';
 import React, { type FC, useCallback, useEffect, useRef, useState } from 'react';
 import { useNavigate, useSearchParams } from 'react-router-dom';
 
+import { setBackdropTransparency, TRANSPARENCY_LEVEL } from 'components/backdrop/backdrop';
 import loading from 'components/loading/loading';
+import viewManager from 'components/viewManager/viewManager';
 import { useApi } from 'hooks/useApi';
 import globalize from 'lib/globalize';
 import { ServerConnections } from 'lib/jellyfin-apiclient';
@@ -25,6 +27,7 @@ import { appDeviceInfo, fetchHybridDeviceToken, hybridApi } from '../api';
 import HybridRoom from '../components/HybridRoom';
 import { isHybridGroup } from '../links';
 import { type HybridCredentials, useHybridConnection } from '../useHybridConnection';
+import { bringToGroup } from '../watch';
 
 type Phase =
     | { kind: 'connecting' }
@@ -33,9 +36,14 @@ type Phase =
     | { kind: 'room'; groupId: string }
     | { kind: 'error'; message: string };
 
+/** What the user was watching, as query parameters to carry along until a group is entered. */
+const watchingParams = (item: string | null, positionTicks: number): Record<string, string> => (
+    item ? { item, position: String(positionTicks) } : {}
+);
+
 const errorText = (err: unknown) => String((err as Error)?.message ?? err);
 
-/** `#/syncplay/hybrid[?groupId=..|create=1][&invite=1][&item=..]` — logged-in users. */
+/** `#/syncplay/hybrid[?groupId=..|create=1][&invite=1][&item=..[&position=<ticks>]][&stream=1]` — logged-in users. */
 const HybridPage: FC = () => {
     const navigate = useNavigate();
     const [ searchParams, setSearchParams ] = useSearchParams();
@@ -44,6 +52,8 @@ const HybridPage: FC = () => {
     const create = searchParams.get('create') === '1';
     const autoInvite = searchParams.get('invite') === '1';
     const itemParam = searchParams.get('item');
+    const positionTicks = Number(searchParams.get('position')) || 0;
+    const autoStream = searchParams.get('stream') === '1';
 
     const apiClient = ServerConnections.currentApiClient();
     const [ credentials, setCredentials ] = useState<HybridCredentials | null>(null);
@@ -64,7 +74,6 @@ const HybridPage: FC = () => {
             cancelled = true;
         };
     }, [ apiClient ]);
-    const userId = apiClient?.getCurrentUserId();
 
     const { transport, error: connectionError } = useHybridConnection(credentials);
     const [ phase, setPhase ] = useState<Phase>({ kind: 'connecting' });
@@ -72,6 +81,10 @@ const HybridPage: FC = () => {
 
     useEffect(() => {
         loading.hide();
+        // Leave the view this page was opened from: the video player only stops when told so, and
+        // would go on playing under the room.
+        viewManager.hideView();
+        setBackdropTransparency(TRANSPARENCY_LEVEL.None);
     }, []);
 
     useEffect(() => {
@@ -95,14 +108,13 @@ const HybridPage: FC = () => {
 
         if (create && !groupIdParam) {
             setPhase({ kind: 'joining' });
+            const keep = watchingParams(itemParam, positionTicks);
+            if (autoInvite) keep.invite = '1';
             hybridApi.createGroup(transport, globalize.translate('SyncPlayGroupDefaultTitle', user?.Name ?? ''))
                 .then(group => {
                     if (!alive) return;
                     joinedRef.current = group.GroupId;
-                    const next: Record<string, string> = { groupId: group.GroupId };
-                    if (autoInvite) next.invite = '1';
-                    if (itemParam) next.item = itemParam;
-                    setSearchParams(next, { replace: true });
+                    setSearchParams({ ...keep, groupId: group.GroupId }, { replace: true });
                 })
                 .catch(fail);
         } else if (groupIdParam) {
@@ -113,14 +125,15 @@ const HybridPage: FC = () => {
             join
                 .then(() => {
                     joinedRef.current = groupIdParam;
-                    return itemParam ? hybridApi.setQueue(transport, [ itemParam ]) : undefined;
+                    return itemParam ? bringToGroup(transport, { item: itemParam, positionTicks }) : null;
                 })
-                .then(() => {
+                .then(streaming => {
                     if (!alive) return;
-                    if (itemParam) {
-                        // drop `item` so a reload does not reset the queue
+                    if (streaming !== null) {
+                        // drop `item` so a reload does not start it over; `stream` keeps the source chosen
                         const next: Record<string, string> = { groupId: groupIdParam };
                         if (autoInvite) next.invite = '1';
+                        if (streaming) next.stream = '1';
                         setSearchParams(next, { replace: true });
                         return;
                     }
@@ -141,7 +154,7 @@ const HybridPage: FC = () => {
         };
     // user name only matters for the default title at creation time
     // eslint-disable-next-line react-hooks/exhaustive-deps
-    }, [ transport, groupIdParam, create, autoInvite, itemParam, setSearchParams ]);
+    }, [ transport, groupIdParam, create, autoInvite, itemParam, positionTicks, setSearchParams ]);
 
     const onLeave = useCallback(() => {
         const done = () => navigate(-1);
@@ -161,8 +174,8 @@ const HybridPage: FC = () => {
                 accessToken={credentials.accessToken}
                 groupId={phase.groupId}
                 isGuest={false}
-                userId={userId}
                 autoInvite={autoInvite}
+                autoStream={autoStream}
                 onLeave={onLeave}
             />
         );
@@ -205,14 +218,14 @@ const HybridPage: FC = () => {
                         ) : (
                             <List dense disablePadding>
                                 {phase.groups.map(group => (
-                                    <ListItemButton key={group.GroupId} onClick={() => setSearchParams({ groupId: group.GroupId })}>
+                                    <ListItemButton key={group.GroupId} onClick={() => setSearchParams({ ...watchingParams(itemParam, positionTicks), groupId: group.GroupId })}>
                                         <ListItemIcon><ConnectedTv /></ListItemIcon>
                                         <ListItemText primary={group.GroupName} secondary={group.Participants.join(', ')} />
                                     </ListItemButton>
                                 ))}
                             </List>
                         )}
-                        <Button variant='contained' startIcon={<GroupAdd />} onClick={() => setSearchParams({ create: '1' })}>
+                        <Button variant='contained' startIcon={<GroupAdd />} onClick={() => setSearchParams({ ...watchingParams(itemParam, positionTicks), create: '1' })}>
                             {globalize.translate('HybridSyncPlayNewGroup')}
                         </Button>
                     </Stack>

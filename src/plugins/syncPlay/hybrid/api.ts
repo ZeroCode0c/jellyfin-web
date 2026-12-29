@@ -1,17 +1,7 @@
 /** Small typed wrappers over the Transport for the hybrid pages. */
-import type { ContentDescriptor, GroupInfoDto, HybridGroupState, IdentifyCandidate, IdentifyRequest, InviteInfo, Transport } from '../shared/contracts';
+import type { ContentDescriptor, GroupInfoDto, HybridGroupState, InviteInfo, LocalFileRequest, Transport } from '../shared/contracts';
 import type { DeviceInfo } from './deps';
 import { joinUrl } from './links';
-
-export interface LibraryItem {
-    Id: string;
-    Name: string;
-    Type?: string;
-    SeriesName?: string;
-    ProductionYear?: number;
-    IndexNumber?: number;
-    ParentIndexNumber?: number;
-}
 
 export const hybridApi = {
     listGroups: (t: Transport) => t.get<GroupInfoDto[]>('SyncPlay/List'),
@@ -23,33 +13,23 @@ export const hybridApi = {
     getContent: (t: Transport) => t.get<ContentDescriptor[]>('SyncPlay/Hybrid/Content'),
     createInvite: (t: Transport, groupId: string) =>
         t.post<InviteInfo>('SyncPlay/Invites', { GroupId: groupId, ExpiresInMinutes: 240, MaxUses: 10 }),
-    identify: (t: Transport, request: IdentifyRequest) => t.post<IdentifyCandidate[]>('SyncPlay/Hybrid/Identify', request),
-    setQueue: (t: Transport, itemIds: string[]) =>
-        t.post<void>('SyncPlay/SetNewQueue', { PlayingQueue: itemIds, PlayingItemPosition: 0, StartPositionTicks: 0 }),
-    logout: (t: Transport) => t.post<void>('Sessions/Logout'),
-    searchItems: async (t: Transport, userId: string, term: string) => {
-        const query = [
-            `userId=${encodeURIComponent(userId)}`,
-            `searchTerm=${encodeURIComponent(term)}`,
-            'IncludeItemTypes=Movie,Episode,Video,MusicVideo',
-            'Recursive=true',
-            'Limit=20',
-            'Fields=ProductionYear'
-        ].join('&');
-        const res = await t.get<{ Items?: LibraryItem[] }>(`Items?${query}`);
-        return res?.Items ?? [];
-    }
+    listInvites: (t: Transport, groupId: string) => t.get<InviteInfo[]>(`SyncPlay/Invites?groupId=${encodeURIComponent(groupId)}`),
+    /** The first file chosen is what the group watches; `Replace` changes it. */
+    watchLocalFile: (t: Transport, request: LocalFileRequest) => t.post<void>('SyncPlay/Hybrid/LocalFile', request),
+    setQueue: (t: Transport, itemIds: string[], startPositionTicks = 0) =>
+        t.post<void>('SyncPlay/SetNewQueue', { PlayingQueue: itemIds, PlayingItemPosition: 0, StartPositionTicks: startPositionTicks }),
+    logout: (t: Transport) => t.post<void>('Sessions/Logout')
 };
 
-export function libraryItemLabel(item: LibraryItem): string {
-    if (item.Type === 'Episode' && item.SeriesName) {
-        const pad = (n?: number) => {
-            if (n === undefined) return '??';
-            return n < 10 ? `0${n}` : String(n);
-        };
-        return `${item.SeriesName} – S${pad(item.ParentIndexNumber)}E${pad(item.IndexNumber)} – ${item.Name}`;
-    }
-    return item.ProductionYear ? `${item.Name} (${item.ProductionYear})` : item.Name;
+/** Whether an invite still lets somebody in (with a minute to spare). */
+export function isInviteUsable(invite: InviteInfo): boolean {
+    return invite.Uses < invite.MaxUses && Date.parse(invite.ExpiresAt) > Date.now() + 60_000;
+}
+
+/** An invite of the group that still has room, or a new one. */
+export async function getOrCreateInvite(t: Transport, groupId: string): Promise<InviteInfo> {
+    const usable = (await hybridApi.listInvites(t, groupId) ?? []).filter(isInviteUsable);
+    return usable[usable.length - 1] ?? hybridApi.createInvite(t, groupId);
 }
 
 /** `Authorization` header value for requests outside the shared transport (the device token). */

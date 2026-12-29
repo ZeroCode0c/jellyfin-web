@@ -32,6 +32,8 @@ interface SourcePanelProps {
     ownSource: MemberSourceStatus | null;
     onPickFile(file: File): void;
     onUseStream(): void;
+    /** Makes the chosen file what the group watches; absent for guests. */
+    onWatchFile?(): void;
 }
 
 const severityOf = (status: MemberSourceStatus['Status']) => {
@@ -39,7 +41,7 @@ const severityOf = (status: MemberSourceStatus['Status']) => {
     return color === 'default' ? 'info' : color;
 };
 
-const SourcePanel: FC<SourcePanelProps> = ({ canStream, choice, probe, playing, ownSource, onPickFile, onUseStream }) => {
+const SourcePanel: FC<SourcePanelProps> = ({ canStream, choice, probe, playing, ownSource, onPickFile, onUseStream, onWatchFile }) => {
     const inputRef = useRef<HTMLInputElement>(null);
 
     const onInputChange = useCallback((e: ChangeEvent<HTMLInputElement>) => {
@@ -50,6 +52,8 @@ const SourcePanel: FC<SourcePanelProps> = ({ canStream, choice, probe, playing, 
 
     const openPicker = useCallback(() => inputRef.current?.click(), []);
 
+    const isOtherFile = choice?.kind === 'Local'
+        && (ownSource?.Status === 'Incompatible' || ownSource?.Status === 'NeedsAlignment');
     const report = choice?.kind === 'Local' ? choice.report : null;
 
     return (
@@ -62,8 +66,8 @@ const SourcePanel: FC<SourcePanelProps> = ({ canStream, choice, probe, playing, 
                 onChange={onInputChange}
             />
 
-            {!playing && (!canStream || !choice) && (
-                <Alert severity='info'>{globalize.translate(canStream ? 'HybridSyncPlayPickItemHint' : 'HybridSyncPlayWaitingForHost')}</Alert>
+            {!playing && choice?.kind !== 'Local' && (
+                <Alert severity='info'>{globalize.translate('HybridSyncPlayPickFileHint')}</Alert>
             )}
             {playing && !choice && (
                 <Alert severity='info'>{globalize.translate('HybridSyncPlayWaitingForFile', playing.Name)}</Alert>
@@ -122,6 +126,11 @@ const SourcePanel: FC<SourcePanelProps> = ({ canStream, choice, probe, playing, 
                 <Alert severity={severityOf(ownSource.Status)}>
                     {globalize.translate('HybridSyncPlayServerVerdict', statusLabel(ownSource.Status))}
                 </Alert>
+            )}
+            {onWatchFile && isOtherFile && (
+                <Button variant='outlined' onClick={onWatchFile}>
+                    {globalize.translate('HybridSyncPlayWatchThisFile')}
+                </Button>
             )}
         </Stack>
     );

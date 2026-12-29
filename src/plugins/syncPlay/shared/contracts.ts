@@ -90,6 +90,8 @@ export interface ContentDescriptor {
     PlaylistItemId: string; ItemId: string; Name: string; ProductionYear?: number | null; RunTimeTicks: number;
     QuickHash?: string | null; FileSizeBytes?: number | null; Container?: string | null;
     VideoCodec?: string | null; AudioCodec?: string | null; IsPlaying: boolean;
+    /** A member's file that the library does not have: nobody can stream it. */
+    IsLocalFile?: boolean;
 }
 
 export interface InviteCreateRequest { GroupId: string; ExpiresInMinutes?: number; MaxUses?: number }
@@ -97,14 +99,8 @@ export interface InviteRedeemRequest { Token: string; DisplayName: string }
 export interface InviteInfo { Token: string; GroupId: string; ExpiresAt: string; MaxUses: number; Uses: number; JoinPath: string }
 export interface InviteRedeemResult { AccessToken: string; UserId: string; UserName: string; ServerId: string; GroupId: string; ExpiresAt: string }
 
-/** POST SyncPlay/Hybrid/Identify: a local file to find in the library. */
-export interface IdentifyRequest { QuickHash?: string | null; FileSizeBytes?: number | null; FileName?: string | null; DurationTicks?: number | null }
-/** Hash: the library holds this very file. Name: the file name names it and the duration agrees. */
-export type IdentifyMatchKind = 'Hash' | 'Name';
-export interface IdentifyCandidate {
-    ItemId: string; Name: string; SeriesName?: string | null; ParentIndexNumber?: number | null; IndexNumber?: number | null;
-    ProductionYear?: number | null; RunTimeTicks?: number | null; Match: IdentifyMatchKind;
-}
+/** POST SyncPlay/Hybrid/LocalFile: the file a member is going to watch. Without `Replace` it only counts while the group has nothing to watch. */
+export interface LocalFileRequest { QuickHash?: string | null; FileSizeBytes?: number | null; FileName?: string | null; DurationTicks?: number | null; Replace?: boolean }
 
 // ---------- WebSocket ----------
 /** Messages relevant to SyncPlay arriving on /socket. */

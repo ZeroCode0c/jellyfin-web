@@ -13,8 +13,10 @@ export interface HybridPlayerParams {
     create?: boolean;
     /** Create an invite and show it once joined. */
     invite?: boolean;
-    /** Library item to queue once joined. */
+    /** Library item the user was watching, to go on with the group. */
     item?: string | null;
+    /** Where the user was in `item`. */
+    positionTicks?: number;
 }
 
 /** Router path (without '#') of the logged-in hybrid player page. */
@@ -24,6 +26,7 @@ export function hybridPlayerPath(params: HybridPlayerParams = {}): string {
     if (params.create) query.push('create=1');
     if (params.invite) query.push('invite=1');
     if (params.item) query.push(`item=${encodeURIComponent(params.item)}`);
+    if (params.item && params.positionTicks) query.push(`position=${params.positionTicks}`);
     return `/${HYBRID_PLAYER_ROUTE}${query.length ? '?' + query.join('&') : ''}`;
 }
 

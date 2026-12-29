@@ -39,13 +39,12 @@ import {
     REMUX_ERROR_EVENT,
     spqh1
 } from '../deps';
+import { hybridApi } from '../api';
 import { formatSignedMs, formatTime } from '../format';
 import { HtmlVideoSyncPlayer } from '../HtmlVideoSyncPlayer';
 import { useGroupSnapshot } from '../useGroupSnapshot';
 import { WebMediaLoader } from '../WebMediaLoader';
-import IdentifyPanel from './IdentifyPanel';
 import InvitePanel from './InvitePanel';
-import ItemPicker from './ItemPicker';
 import MemberList from './MemberList';
 import SourcePanel, { type ProbeState, type SourceChoice } from './SourcePanel';
 
@@ -71,9 +70,9 @@ export interface HybridRoomProps {
     accessToken: string;
     groupId: string;
     isGuest: boolean;
-    /** Logged-in user id; enables library search and server streaming. */
-    userId?: string;
     autoInvite?: boolean;
+    /** Start streaming what the group watches (the user was already watching it from the server). */
+    autoStream?: boolean;
     onLeave(): void;
 }
 
@@ -82,14 +81,14 @@ const readFileRange = (file: File) => async (offset: number, length: number) => 
 );
 
 const HybridRoom: FC<HybridRoomProps> = ({
-    transport, baseUrl, accessToken, groupId, isGuest, userId, autoInvite, onLeave
+    transport, baseUrl, accessToken, groupId, isGuest, autoInvite, autoStream, onLeave
 }) => {
     const { state, content, leftReason } = useGroupSnapshot(transport);
     const ownSessionId = transport.getSessionId();
 
     const [ video, setVideo ] = useState<HTMLVideoElement | null>(null);
     const [ player, setPlayer ] = useState<HtmlVideoSyncPlayer | null>(null);
-    const [ choice, setChoice ] = useState<SourceChoice | null>(null);
+    const [ choice, setChoice ] = useState<SourceChoice | null>(autoStream ? { kind: 'Stream' } : null);
     const [ probe, setProbe ] = useState<ProbeState>({ status: 'idle' });
     const [ session, setSession ] = useState<HybridSyncSessionApi | null>(null);
     const [ ownSource, setOwnSource ] = useState<MemberSourceStatus | null>(null);
@@ -253,6 +252,31 @@ const HybridRoom: FC<HybridRoomProps> = ({
             })
             .catch(err => setProbe({ status: 'error', fileName: file.name, message: String(err?.message ?? err) }));
     }, []);
+
+    // ---- the first file chosen is what the group watches ----
+    const watchFile = useCallback(async (replace: boolean) => {
+        if (choice?.kind !== 'Local' || choice.report.playable === 'unsupported') return;
+        const { file, report } = choice;
+        try {
+            await hybridApi.watchLocalFile(transport, {
+                QuickHash: await spqh1(readFileRange(file), file.size),
+                FileSizeBytes: file.size,
+                FileName: file.name,
+                DurationTicks: report.durationMs ? Math.round(report.durationMs * TICKS_PER_MS) : null,
+                Replace: replace
+            });
+        } catch (err) {
+            setError(String((err as Error)?.message ?? err));
+        }
+    }, [ choice, transport ]);
+
+    useEffect(() => {
+        void watchFile(false);
+    }, [ watchFile ]);
+
+    const onWatchFile = useCallback(() => {
+        void watchFile(true);
+    }, [ watchFile ]);
 
     const onUseStream = useCallback(() => {
         setOwnSource(null);
@@ -436,34 +460,25 @@ const HybridRoom: FC<HybridRoomProps> = ({
                 <MemberList state={state} ownSessionId={ownSessionId} />
                 <Divider />
                 <SourcePanel
-                    canStream={!isGuest}
+                    canStream={!isGuest && !!playing && !playing.IsLocalFile}
                     choice={choice}
                     probe={probe}
                     playing={playing}
                     ownSource={effectiveSource}
                     onPickFile={onPickFile}
                     onUseStream={onUseStream}
+                    onWatchFile={isGuest ? undefined : onWatchFile}
                 />
-                {!isGuest && choice?.kind === 'Local' && (
-                    <Stack sx={{ px: 2, pb: 2 }}>
-                        <IdentifyPanel
-                            transport={transport}
-                            file={choice.file}
-                            durationMs={choice.report.durationMs}
-                            hasQueue={!!playing}
-                        />
-                    </Stack>
-                )}
                 {!isGuest && (
                     <>
                         <Divider />
-                        <InvitePanel transport={transport} serverAddress={baseUrl} groupId={groupId} autoCreate={autoInvite} />
-                    </>
-                )}
-                {!isGuest && userId && (
-                    <>
-                        <Divider />
-                        <ItemPicker transport={transport} userId={userId} />
+                        <InvitePanel
+                            transport={transport}
+                            serverAddress={baseUrl}
+                            groupId={groupId}
+                            memberCount={state?.Members.length ?? 0}
+                            initiallyOpen={autoInvite}
+                        />
                     </>
                 )}
             </Paper>
