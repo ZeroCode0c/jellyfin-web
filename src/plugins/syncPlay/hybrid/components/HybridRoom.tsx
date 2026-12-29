@@ -354,10 +354,14 @@ const HybridRoom: FC<HybridRoomProps> = ({
      * It carries only what the server already knows — the group and the item — because this page
      * cannot know where anybody keeps their copy. The client asks for the file at startup,
      * suggesting the path the server keeps the item at, and takes any other path instead.
+     *
+     * Not offered to a guest: the client joins with its own saved login, which a guest invited
+     * into this room does not have, and anybody who does have one would arrive as a different
+     * member. Handing a guest its invite token instead is issue 5.
      */
     const mpvUrl = useMemo(
-        () => (playing ? buildHandoffUrl({ groupId, itemId: playing.ItemId }) : null),
-        [ groupId, playing ]
+        () => (playing && !isGuest ? buildHandoffUrl({ groupId, itemId: playing.ItemId }) : null),
+        [ groupId, isGuest, playing ]
     );
 
     const onUnmute = useCallback(() => {
@@ -470,7 +474,7 @@ const HybridRoom: FC<HybridRoomProps> = ({
                         <Typography variant='body2' sx={{ flexGrow: 1 }} noWrap>
                             {playing?.Name ?? globalize.translate('HybridSyncPlayNothingPlaying')}
                         </Typography>
-                        <Tooltip title={globalize.translate('HybridSyncPlayWatchInMpvHelp')}>
+                        {!isGuest && <Tooltip title={globalize.translate('HybridSyncPlayWatchInMpvHelp')}>
                             <span>
                                 <Button
                                     size='small'
@@ -483,7 +487,7 @@ const HybridRoom: FC<HybridRoomProps> = ({
                                     {globalize.translate('HybridSyncPlayWatchInMpv')}
                                 </Button>
                             </span>
-                        </Tooltip>
+                        </Tooltip>}
                         <Tooltip title={globalize.translate('HybridSyncPlayManualOffsetHelp')}>
                             <Typography variant='caption'>
                                 {globalize.translate('HybridSyncPlayManualOffset', formatSignedMs(manualOffsetMs))}
