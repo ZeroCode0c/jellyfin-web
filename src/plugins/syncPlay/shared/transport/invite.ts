@@ -6,6 +6,7 @@ import { buildAuthHeader, globalFetch, joinUrl, normalizeBaseUrl, requestJson, t
 
 export const INVITE_REDEEM_PATH = 'SyncPlay/Invites/Redeem';
 export const INVITES_PATH = 'SyncPlay/Invites';
+export const INVITE_HANDOVER_PATH = 'SyncPlay/Invites/Handover';
 export const INVITE_JOIN_ROUTE = '/web/#/syncplay/join';
 
 export interface InviteDevice extends ClientIdentity {
@@ -76,6 +77,15 @@ export function buildInviteUrl(baseUrl: string, token: string, joinPath?: string
 
 export function createInvite(transport: Pick<Transport, 'post'>, req: InviteCreateRequest): Promise<InviteInfo> {
     return transport.post<InviteInfo>(INVITES_PATH, req);
+}
+
+/**
+ * Asks for a handover invite: a single-use, short-lived token that lets another player of this
+ * same user's — the mpv client — pick the group up without being told any credentials. Redeeming
+ * it authenticates as this user, not as a guest.
+ */
+export function createHandoverInvite(transport: Pick<Transport, 'post'>, groupId: string): Promise<InviteInfo> {
+    return transport.post<InviteInfo>(INVITE_HANDOVER_PATH, { GroupId: groupId });
 }
 
 export function listInvites(transport: Pick<Transport, 'get'>, groupId: string): Promise<InviteInfo[]> {

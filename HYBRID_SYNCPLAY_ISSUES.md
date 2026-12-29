@@ -49,15 +49,20 @@ A group owner cannot kick a member or revoke a guest's access short of ending th
 
 ### 5. A browser guest cannot be handed over to mpv
 
-The handover itself works (see the closed table): a room's **Watch in mpv** button opens
-`syncplay-mpv://join?group=…&item=…`, and the client asks which copy to play, suggesting
-the path the server keeps the item at.
+The handover works for a logged-in member (see the closed table): the room asks the server
+for a handover invite and the client redeems it into a session for that same account.
 
-It joins with the client's own saved login, so somebody who joined the room as an invited
-guest — with no account on the server — has nothing to log in with. The link shape already
-carries `invite=`, and the client already redeems invites, so what is missing is the room
-handing a *guest* its invite token instead of the group id. A guest's invite is created in
-`InvitePanel`, not in the room, which is why it was left out.
+A guest has no account to hand over, so the button is not shown to one. Handing a guest
+its *own* invite token instead would work — the client already redeems guest invites — but
+a guest token cannot read `/Items/{id}` (403, measured), so the client would have to ask
+which file to play with nothing to suggest.
+
+### 7. Handing over leaves the browser in the group too
+
+The room does not leave when it hands the session to mpv, so the same person shows up
+twice: once per device. Leaving automatically would be wrong if mpv never starts (the
+room would be gone for nothing), so this wants a deliberate "mpv has it now" state rather
+than a blind leave.
 
 ### 6. Reasons shown to the user are not translated
 
@@ -75,6 +80,8 @@ handing a *guest* its invite token instead of the group id. A guest's invite is 
 | FLAC refused by the MP4 muxer as experimental | `args.wasm.test.ts` |
 | AC3 could not write its header | `args.wasm.test.ts` |
 | No way to hand a room's session to the mpv client | `mpv.spec.mjs`, `handoff.test.ts` (both repos), `choose-file.test.ts` |
+| Handing over demanded a separate CLI login, though the browser was already logged in | `SyncPlayGuestServiceTests` (handover invite), `mpv.spec.mjs` |
+| A `Terminal=true` desktop entry died silently (glib falls back to a broken xterm) | measured by hand on Hyprland; `syncplay-mpv-open` picks a terminal that exists |
 | An ffmpeg failure reported an exit code and hid its reason | — (visible in every log since) |
 | Playability predicted from codec tables instead of measured | `rehearse.test.ts`, `remux.spec.mjs` |
 | A generic codec string answered for the file's real profile | `probe.test.ts` |

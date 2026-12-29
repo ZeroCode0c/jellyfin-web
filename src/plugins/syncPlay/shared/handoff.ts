@@ -16,6 +16,8 @@
 export const URL_SCHEME = 'syncplay-mpv';
 
 export interface Handoff {
+    /** The server this room is on, so the client can name a missing login exactly. */
+    server?: string;
     /** An invite link, for somebody joining as an ephemeral guest. */
     inviteUrl?: string;
     /** A group on a server the client is already logged in to. */
@@ -24,13 +26,20 @@ export interface Handoff {
     itemId?: string;
     /** Display name for a guest. */
     name?: string;
+    /**
+     * True when the invite is a handover to another device of the same user. The client then
+     * knows not to ask how to be named: the server uses the account the invite was made from.
+     */
+    handover?: boolean;
 }
 
 export function buildHandoffUrl(handoff: Handoff): string {
     const q = new URLSearchParams();
+    if (handoff.server) q.set('server', handoff.server);
     if (handoff.inviteUrl) q.set('invite', handoff.inviteUrl);
     if (handoff.groupId) q.set('group', handoff.groupId);
     if (handoff.itemId) q.set('item', handoff.itemId);
     if (handoff.name) q.set('name', handoff.name);
+    if (handoff.handover) q.set('handover', '1');
     return `${URL_SCHEME}://join?${q.toString()}`;
 }

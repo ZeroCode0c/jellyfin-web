@@ -24,6 +24,7 @@ import React, { type FC, useCallback, useEffect, useMemo, useRef, useState } fro
 import globalize from 'lib/globalize';
 
 import { buildHandoffUrl } from '../../shared/handoff';
+import { buildInviteUrl, createHandoverInvite } from '../../shared/transport/invite';
 import {
     type ContentDescriptor,
     type HybridSyncSessionApi,
@@ -347,22 +348,35 @@ const HybridRoom: FC<HybridRoomProps> = ({
     }, [ manualOffsetMs, run ]);
 
     /*
-     * Where the mpv client picks this session up. A plain link, so the browser hands the scheme
-     * to the desktop the way it hands over any other, and so what is being handed over can be
-     * read off the page.
+     * Where the mpv client picks this session up.
      *
-     * It carries only what the server already knows — the group and the item — because this page
-     * cannot know where anybody keeps their copy. The client asks for the file at startup,
-     * suggesting the path the server keeps the item at, and takes any other path instead.
+     * Nobody should have to type credentials into a second player: the browser is already logged
+     * in, so the room asks the server for a handover invite — single use, ten minutes — and the
+     * link carries that. Redeeming it gives the client a session as *this same user*, so it can
+     * ask the server where it keeps the file, which a guest token cannot do.
      *
-     * Not offered to a guest: the client joins with its own saved login, which a guest invited
-     * into this room does not have, and anybody who does have one would arrive as a different
-     * member. Handing a guest its invite token instead is issue 5.
+     * The link carries no path. This page cannot know where anybody keeps their copy, and has no
+     * business knowing: the client asks at startup, suggesting the server's own path.
+     *
+     * Not offered to a guest, who has no account to hand over.
      */
-    const mpvUrl = useMemo(
-        () => (playing && !isGuest ? buildHandoffUrl({ groupId, itemId: playing.ItemId }) : null),
-        [ groupId, isGuest, playing ]
-    );
+    const [ handingOver, setHandingOver ] = useState(false);
+    const onWatchInMpv = useCallback(async () => {
+        if (!playing || isGuest) return;
+        setHandingOver(true);
+        try {
+            const invite = await createHandoverInvite(transport, groupId);
+            window.location.href = buildHandoffUrl({
+                inviteUrl: buildInviteUrl(baseUrl, invite.Token, invite.JoinPath),
+                itemId: playing.ItemId,
+                handover: true
+            });
+        } catch (err) {
+            console.error('[SyncPlay] handing the group over to mpv failed', err);
+        } finally {
+            setHandingOver(false);
+        }
+    }, [ baseUrl, groupId, isGuest, playing, transport ]);
 
     const onUnmute = useCallback(() => {
         if (video) video.muted = false;
@@ -480,9 +494,8 @@ const HybridRoom: FC<HybridRoomProps> = ({
                                     size='small'
                                     variant='outlined'
                                     startIcon={<OpenInNew />}
-                                    component='a'
-                                    href={mpvUrl ?? undefined}
-                                    disabled={!mpvUrl}
+                                    disabled={!playing || handingOver}
+                                    onClick={onWatchInMpv}
                                 >
                                     {globalize.translate('HybridSyncPlayWatchInMpv')}
                                 </Button>

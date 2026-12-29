@@ -97,7 +97,11 @@ export interface ContentDescriptor {
 export interface InviteCreateRequest { GroupId: string; ExpiresInMinutes?: number; MaxUses?: number }
 export interface InviteRedeemRequest { Token: string; DisplayName: string }
 export interface InviteInfo { Token: string; GroupId: string; ExpiresAt: string; MaxUses: number; Uses: number; JoinPath: string }
-export interface InviteRedeemResult { AccessToken: string; UserId: string; UserName: string; ServerId: string; GroupId: string; ExpiresAt: string }
+export interface InviteRedeemResult {
+    AccessToken: string; UserId: string; UserName: string; ServerId: string; GroupId: string; ExpiresAt: string;
+    /** True when this was a handover to another device of the same user, not a guest let in. */
+    IsHandover?: boolean;
+}
 
 /** POST SyncPlay/Hybrid/LocalFile: the file a member is going to watch. Without `Replace` it only counts while the group has nothing to watch. */
 export interface LocalFileRequest { QuickHash?: string | null; FileSizeBytes?: number | null; FileName?: string | null; DurationTicks?: number | null; Replace?: boolean }
