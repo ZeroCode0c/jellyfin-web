@@ -41,6 +41,26 @@ export interface LocalFileReport {
     targetAudioCodec?: 'aac' | 'opus';
     /** The probe source: the built-in sniffer or ffprobe (ffmpeg.wasm). */
     probedWith: 'sniffer' | 'ffprobe';
+    /** Container start time (s). MPEG-TS usually starts at 1.4; 0 when unknown. */
+    startS?: number;
+    /** The MediaSource routes worth trying, best first. Empty when none can work. */
+    plans?: MsePlan[];
+    /** What the dry run rejected, in the order it tried them. Absent when it did not run. */
+    rehearsals?: RehearsalFailure[];
+}
+
+/** A way of getting the file onto MediaSource: copy the audio, or convert it. */
+export interface MsePlan {
+    playable: 'remux' | 'remux-audio';
+    targetAudioCodec?: 'aac' | 'opus';
+}
+
+/** A plan the dry run threw out, and which of the two engines threw it out. */
+export interface RehearsalFailure {
+    plan: MsePlan;
+    /** `ffmpeg`: the muxer would not write it. `mediasource`: the browser would not take it. */
+    stage: 'ffmpeg' | 'mediasource';
+    reason: string;
 }
 
 export type PreparedMode = 'native' | 'remux' | 'remux-audio';
