@@ -92,7 +92,8 @@ export class MseRemuxer implements PreparedMedia {
         const output = '/remux-chunk.mp4';
         const res = await this.client.run('ffmpeg', remuxChunkArgs({
             input, output, startS, durationS, fileStartS: this.fileStartS,
-            audioOrdinal: this.fileReport.audioTrack?.ordinal ?? null, audio: this.audioTarget
+            audioOrdinal: this.fileReport.audioTrack?.ordinal ?? null, audio: this.audioTarget,
+            audioCodec: this.fileReport.audioTrack?.codec ?? null
         }), [output], CHUNK_TIMEOUT_MS);
         const data = res.files[output];
         if (res.ret !== 0 && !data?.length) throw new FfmpegError(`ffmpeg remux failed (${res.ret})`, res.stderr);

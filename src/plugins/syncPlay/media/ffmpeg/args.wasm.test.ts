@@ -123,6 +123,50 @@ describe.skipIf(!haveCore)('ffmpeg.wasm argument builders', () => {
         expect(Math.abs(firstPresentation(out)[1] - 10 - 1)).toBeLessThan(0.05);
     });
 
+    it('stream-copies the ADTS AAC of an MPEG-TS, which the MP4 muxer refuses raw', () => {
+        // MPEG-TS carries AAC as ADTS. Copied into MP4 without `aac_adtstoasc` the muxer rejects
+        // every audio packet ("Malformed AAC bitstream detected"), and the chunk that reaches MSE
+        // has no audio at all.
+        expect(run('exec', ['-nocopyts', '-i', '/src.mkv', '-c:v', 'copy', '-c:a', 'aac', '-f', 'mpegts', '/src.ts'])).toBe(0);
+        const args = remuxChunkArgs({
+            input: '/src.ts', output: '/ts.mp4', startS: 1.5, durationS: 2,
+            fileStartS: 1.4, audioOrdinal: 0, audio: 'copy', audioCodec: 'aac'
+        });
+        expect(args).toContain('aac_adtstoasc');
+        expect(run('exec', args)).toBe(0);
+        const out = core.FS.readFile('/ts.mp4');
+        core.FS.unlink('/ts.mp4');
+        // The audio track must be there *with samples*: that is what the muxer was dropping.
+        expect(initSegmentCodecs(out)).toEqual(['avc1.4d400a', 'mp4a.40.2']);
+        expect(firstPresentation(out)[2]).toBeGreaterThan(0);
+    });
+
+    it('leaves the AAC of a Matroska alone: it is already in ASC form', () => {
+        const args = remuxChunkArgs({
+            input: '/aac.mkv', output: '/x.mp4', startS: 1.5, durationS: 2,
+            fileStartS: 0, audioOrdinal: 0, audio: 'copy', audioCodec: 'aac'
+        });
+        expect(run('exec', args)).toBe(0);
+        core.FS.unlink('/x.mp4');
+    });
+
+    it.each([
+        [ 'flac', 'flac', 'flac in MP4 is experimental' ],
+        [ 'ac3', 'ac3', 'the AC3 header needs a packet in hand' ]
+    ])('stream-copies %s into MP4, which the muxer refuses by default (%s)', (codec, encoder) => {
+        const src = `/src_${codec}.mkv`;
+        expect(run('exec', [ '-nocopyts', '-i', '/src.mkv', '-c:v', 'copy', '-c:a', encoder, '-f', 'matroska', src ])).toBe(0);
+        const args = remuxChunkArgs({
+            input: src, output: '/c.mp4', startS: 1.5, durationS: 2,
+            fileStartS: 0, audioOrdinal: 0, audio: 'copy', audioCodec: codec
+        });
+        expect(run('exec', args)).toBe(0);
+        const out = core.FS.readFile('/c.mp4');
+        core.FS.unlink('/c.mp4');
+        expect(initSegmentCodecs(out).length).toBe(2);
+        expect(out.length).toBeGreaterThan(1000);
+    });
+
     it('alignment decode is not affected by -copyts of a previous remux', () => {
         run('exec', remuxChunkArgs({ input: '/src.mkv', output: '/c.mp4', startS: 1, durationS: 1, fileStartS: 0, audioOrdinal: 0, audio: 'aac' }));
         core.FS.unlink('/c.mp4');

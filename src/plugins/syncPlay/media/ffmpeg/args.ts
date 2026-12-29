@@ -28,6 +28,8 @@ export interface RemuxChunkOptions {
     /** `0:a:N` ordinal, null = no audio. */
     audioOrdinal: number | null;
     audio: AudioTarget;
+    /** Source audio codec (ffmpeg name), needed to know whether copying it into MP4 needs fixing up. */
+    audioCodec?: string | null;
 }
 
 export function fmtSeconds(s: number): string {
@@ -45,10 +47,27 @@ export function remuxChunkArgs(o: RemuxChunkOptions): string[] {
     if (o.audioOrdinal !== null && o.audio !== 'none') args.push('-map', `0:a:${o.audioOrdinal}`);
     args.push('-c:v', 'copy');
     if (o.audioOrdinal !== null && o.audio !== 'none') {
-        if (o.audio === 'copy') args.push('-c:a', 'copy');
-        else if (o.audio === 'aac') args.push('-c:a', 'aac', '-b:a', '192k', '-ac', '2');
-        else args.push('-c:a', 'libopus', '-b:a', '160k', '-ac', '2', '-ar', '48000');
+        if (o.audio === 'copy') {
+            args.push('-c:a', 'copy');
+            // AAC coming from MPEG-TS (and from AVI or FLV) is in ADTS form, which the MP4 muxer
+            // refuses: "Malformed AAC bitstream detected". Every packet is then dropped, the chunk
+            // comes out without audio and MSE rejects it. The filter is a no-op on AAC that is
+            // already in ASC form, as it is in MP4 and Matroska, so it costs those nothing.
+            if (o.audioCodec === 'aac') args.push('-bsf:a', 'aac_adtstoasc');
+        } else if (o.audio === 'aac') {
+            args.push('-c:a', 'aac', '-b:a', '192k', '-ac', '2');
+        } else {
+            args.push('-c:a', 'libopus', '-b:a', '160k', '-ac', '2', '-ar', '48000');
+        }
     }
+    // Copying some codecs into MP4 needs the muxer talked round first.
+    const copying = o.audioOrdinal !== null && o.audio === 'copy' ? o.audioCodec : null;
+    const movflags = [ 'frag_keyframe', 'empty_moov', 'default_base_moof', 'frag_discont' ];
+    // "Cannot write moov atom before AC3 packets": the muxer needs a packet in hand to describe
+    // the track, so the header waits for it. Reachable wherever the browser plays AC3 in MP4
+    // (Safari, Edge) and the file is therefore copied rather than converted.
+    if (copying === 'ac3' || copying === 'eac3') movflags.push('delay_moov');
+
     args.push(
         '-sn', '-dn', '-map_metadata', '-1', '-map_chapters', '-1',
         '-to', fmtSeconds(o.fileStartS + o.startS + o.durationS),
@@ -56,7 +75,12 @@ export function remuxChunkArgs(o: RemuxChunkOptions): string[] {
         '-avoid_negative_ts', 'disabled',
         '-use_editlist', '0',
         '-max_muxing_queue_size', '4096',
-        '-movflags', 'frag_keyframe+empty_moov+default_base_moof+frag_discont',
+        '-movflags', movflags.join('+')
+    );
+    // "flac in MP4 support is experimental": the combination is perfectly playable, ffmpeg just
+    // refuses to write it unless asked plainly.
+    if (copying === 'flac') args.push('-strict', 'experimental');
+    args.push(
         '-f', 'mp4', o.output
     );
     return args;
