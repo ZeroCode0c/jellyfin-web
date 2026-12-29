@@ -20,9 +20,16 @@ export function ffmpegAssetUrls(): FfmpegAssetUrls {
     return { coreURL: `${base}ffmpeg-core.js`, wasmURL: `${base}ffmpeg-core.wasm` };
 }
 
+/** How many trailing stderr lines go into the message; the rest stay in {@link FfmpegError.stderr}. */
+const STDERR_IN_MESSAGE = 4;
+
 export class FfmpegError extends Error {
     constructor(message: string, readonly stderr: string[] = []) {
-        super(message);
+        // What ffmpeg complained about belongs in the message. Whoever logs this error prints
+        // `error.message`, and an exit code alone says nothing about which file upset it or why.
+        super(stderr.length > 0 ?
+            `${message}: ${stderr.slice(-STDERR_IN_MESSAGE).join(' | ')}` :
+            message);
         this.name = 'FfmpegError';
     }
 }
